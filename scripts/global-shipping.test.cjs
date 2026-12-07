@@ -24,16 +24,23 @@ test("international checkout includes the US, Canada, UK, and the full Stripe co
   assert.match(header, /International/);
 });
 
-test("checkout accepts only verified shipping estimates with a maximum of 10 days", () => {
+test("checkout shows exact delivery ranges and supports longer international routes", () => {
   assert.match(cj, /getVariantCostAndStock/);
-  assert.match(cj, /maxDays !== null/);
+  assert.match(cj, /deliveryRange !== null/);
   assert.match(cj, /MAX_DELIVERY_DAYS = 10/);
-  assert.match(cj, /filter\(\(option\) => option\.maxDays <= MAX_DELIVERY_DAYS\)/);
+  assert.match(cj, /MAX_EXTENDED_DELIVERY_DAYS = 30/);
+  assert.match(cj, /countryCode === "CH" \|\| countryCode === "FR"/);
+  assert.match(cj, /option\.maxDays <= maxDeliveryDaysForCountry\(destinationCountryCode\)/);
+  assert.match(shippingQuote, /minDays: shipping\.minDays/);
   assert.match(shippingQuote, /availableQuantity < line\.quantity/);
   assert.match(shippingQuote, /productCostCents >= storeOrderTotalCents/);
   assert.match(cart, /Calculer livraison et disponibilité/);
+  assert.match(cart, /quote\.minDays/);
   assert.match(cart, /!quote/);
   assert.match(shippingQuoteRoute, /isStoreFulfillmentReady\(\)/);
+  assert.match(shippingQuoteRoute, /minDays: quote\.minDays/);
+  assert.match(shippingQuoteRoute, /maxDays: quote\.maxDays/);
+  assert.match(shippingQuoteRoute, /délai conforme pour cette destination/);
 });
 
 test("public catalog images are local and every referenced image exists", () => {

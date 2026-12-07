@@ -23,7 +23,7 @@ export default function FaqPage() {
     },
     {
       q: "Quel est le délai de livraison ?",
-      a: "Avant le paiement, SWELTR ne propose que les méthodes dont le transporteur annonce une estimation maximale de 10 jours pour le pays choisi. Cette durée reste une estimation, pas une garantie : le traitement, les contrôles douaniers et les conditions locales peuvent la faire varier. Le délai affiché dans le panier avant paiement s’applique à ta sélection.",
+      a: "Pour la Suisse et la France, nous proposons uniquement les méthodes dont l’estimation maximale est de 10 jours. Pour les autres destinations, une estimation plus longue peut être proposée jusqu’à 30 jours. Le panier affiche la fourchette de livraison correspondant à ton pays et à ta sélection avant le paiement. Ces délais sont indicatifs et peuvent varier selon le traitement, les contrôles douaniers et les conditions locales.",
     },
     {
       q: "Comment fonctionne le délai de rétractation ?",

@@ -30,7 +30,7 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
   const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState("");
   const [countryCode, setCountryCode] = useState("CH");
-  const [quote, setQuote] = useState<{ countryCode: string; itemsKey: string; shippingAmountCents: number; maxDays: number } | null>(null);
+  const [quote, setQuote] = useState<{ countryCode: string; itemsKey: string; shippingAmountCents: number; minDays: number; maxDays: number } | null>(null);
   const details = useMemo<CartDisplayItem[]>(() => items.flatMap<CartDisplayItem>((item) => {
     if (item.tierId) {
       const tier = TIERS.find((candidate) => candidate.id === item.tierId);
@@ -59,8 +59,8 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
         body: JSON.stringify({ items: orderItems, countryCode }),
       });
       const result = await response.json();
-      if (!response.ok || !Number.isInteger(result.shippingAmountCents) || !Number.isInteger(result.maxDays)) throw new Error(result.error || "Le tarif de livraison n’a pas pu être calculé.");
-      setQuote({ countryCode, itemsKey, shippingAmountCents: result.shippingAmountCents, maxDays: result.maxDays });
+      if (!response.ok || !Number.isInteger(result.shippingAmountCents) || !Number.isInteger(result.minDays) || !Number.isInteger(result.maxDays)) throw new Error(result.error || "Le tarif de livraison n’a pas pu être calculé.");
+      setQuote({ countryCode, itemsKey, shippingAmountCents: result.shippingAmountCents, minDays: result.minDays, maxDays: result.maxDays });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Aucun mode de livraison conforme n’est disponible pour cette destination.");
     } finally { setQuoting(false); }
@@ -145,7 +145,7 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
                 {quoting && <Loader2 size={14} className="animate-spin"/>}{quoting ? "Calcul des frais…" : salesReady ? "Calculer livraison et disponibilité" : "Commandes en ligne indisponibles"}
               </button>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm"><span className="text-slate-600">Sous-total</span><span className="font-bold">{formatPrice(subtotal)}</span></div>
-              {quote && <><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">Livraison calculée</span><span className="font-bold">{formatPrice(quote.shippingAmountCents / 100)}</span></div><p className="mt-2 text-xs leading-5 text-slate-500">Mode disponible · délai estimé jusqu’à {quote.maxDays} jours.</p></>}
+              {quote && <><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">Livraison calculée</span><span className="font-bold">{formatPrice(quote.shippingAmountCents / 100)}</span></div><p className="mt-2 text-xs leading-5 text-slate-500">Mode disponible · délai indicatif de {quote.minDays} à {quote.maxDays} jours selon la destination.</p></>}
               <button type="button" onClick={checkout} disabled={loading || !ready || details.length === 0 || !quote || quote.countryCode !== countryCode || quote.itemsKey !== itemsKey} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60">
                 {loading && <Loader2 size={16} className="animate-spin"/>}{loading ? "Ouverture du paiement…" : "Continuer vers le paiement"}
               </button>

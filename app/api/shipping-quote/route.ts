@@ -22,12 +22,16 @@ export async function POST(req: NextRequest) {
   if (!items || !(SHIPPING_COUNTRIES as readonly string[]).includes(country)) return NextResponse.json({ error: "Sélection ou pays invalide." }, { status: 400 });
   try {
     const quote = await createStoreShippingQuote(items, country);
-    return NextResponse.json({ shippingAmountCents: quote.shippingAmountCents, maxDays: quote.maxDays }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({
+      shippingAmountCents: quote.shippingAmountCents,
+      minDays: quote.minDays,
+      maxDays: quote.maxDays,
+    }, { headers: { "Cache-Control": "no-store" } });
   } catch (error: unknown) {
     console.error("Échec du calcul des frais de livraison :", error instanceof Error ? error.message : String(error));
     const detail = error instanceof Error ? error.message : "";
     const message = detail.includes("Aucun transporteur")
-      ? "Aucun transporteur ne confirme actuellement un délai estimé de 10 jours maximum pour ce pays."
+      ? "Aucun transporteur ne propose actuellement un délai conforme pour cette destination."
       : detail.includes("plus disponible")
         ? "Un article de ton panier n’est plus disponible. Actualise le panier ou contacte-nous."
         : detail.includes("prix affiché")

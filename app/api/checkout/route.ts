@@ -95,9 +95,9 @@ export async function POST(req: NextRequest) {
         shipping_rate_data: {
           type: "fixed_amount",
           fixed_amount: { amount: shippingQuote.shippingAmountCents, currency: "chf" },
-          display_name: `Livraison estimée (jusqu’à ${shippingQuote.maxDays} jours)`,
+          display_name: `Livraison estimée : ${shippingQuote.minDays}–${shippingQuote.maxDays} jours (indicatif)`,
           delivery_estimate: {
-            minimum: { unit: "day", value: 1 },
+            minimum: { unit: "day", value: shippingQuote.minDays },
             maximum: { unit: "day", value: shippingQuote.maxDays },
           },
         },

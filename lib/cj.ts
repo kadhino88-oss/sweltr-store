@@ -143,15 +143,29 @@ export type CjFreightOption = {
   logisticAging?: unknown;
 };
 
-export type EligibleCjFreight = { logisticName: string; costUsd: number; maxDays: number };
+export type EligibleCjFreight = { logisticName: string; costUsd: number; minDays: number; maxDays: number };
 export const MAX_DELIVERY_DAYS = 10;
+export const MAX_EXTENDED_DELIVERY_DAYS = 30;
+
+export function deliveryDayRange(value: unknown): { minDays: number; maxDays: number } | null {
+  if (typeof value !== "string" && typeof value !== "number") return null;
+  const match = String(value).trim().match(/^(\d+)\s*(?:[-–—]\s*(\d+))?(?=\D|$)/);
+  if (!match) return null;
+  const minDays = Number(match[1]);
+  const maxDays = Number(match[2] ?? match[1]);
+  return Number.isInteger(minDays) && minDays > 0 && Number.isInteger(maxDays) && maxDays >= minDays
+    ? { minDays, maxDays }
+    : null;
+}
 
 export function maxDeliveryDays(value: unknown): number | null {
-  if (typeof value !== "string" && typeof value !== "number") return null;
-  const match = String(value).trim().match(/^(\d+)\s*(?:-\s*(\d+))?$/);
-  if (!match) return null;
-  const max = Number(match[2] ?? match[1]);
-  return Number.isInteger(max) && max > 0 ? max : null;
+  return deliveryDayRange(value)?.maxDays ?? null;
+}
+
+export function maxDeliveryDaysForCountry(countryCode: string): number {
+  return countryCode === "CH" || countryCode === "FR"
+    ? MAX_DELIVERY_DAYS
+    : MAX_EXTENDED_DELIVERY_DAYS;
 }
 
 export async function getEligibleShippingOptions(
@@ -175,11 +189,12 @@ export async function getEligibleShippingOptions(
   return (data.data as CjFreightOption[]).flatMap((option) => {
     const logisticName = typeof option.logisticName === "string" ? option.logisticName.trim() : "";
     const costUsd = Number(option.logisticPrice);
-    const maxDays = maxDeliveryDays(option.logisticAging);
-    return logisticName && Number.isFinite(costUsd) && costUsd >= 0 && maxDays !== null
-      ? [{ logisticName, costUsd, maxDays }]
+    const deliveryRange = deliveryDayRange(option.logisticAging);
+    return logisticName && Number.isFinite(costUsd) && costUsd >= 0 && deliveryRange !== null
+      ? [{ logisticName, costUsd, ...deliveryRange }]
       : [];
-  }).filter((option) => option.maxDays <= MAX_DELIVERY_DAYS).sort((a, b) => a.costUsd - b.costUsd);
+  }).filter((option) => option.maxDays <= maxDeliveryDaysForCountry(destinationCountryCode))
+    .sort((a, b) => a.costUsd - b.costUsd);
 }
 
 export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: number; availableQuantity: number }> {

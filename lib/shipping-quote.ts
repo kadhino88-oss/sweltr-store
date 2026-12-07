@@ -4,6 +4,7 @@ import { storeOrderItems, storeOrderTotalCents, type StoreOrderLine } from "@/li
 export type StoreShippingQuote = {
   destinationCountry: string;
   logisticName: string;
+  minDays: number;
   maxDays: number;
   shippingAmountCents: number;
   exchangeRate: number;
@@ -51,6 +52,7 @@ export async function createStoreShippingQuote(items: StoreOrderLine[], country:
   return {
     destinationCountry: country,
     logisticName: shipping.logisticName,
+    minDays: shipping.minDays,
     maxDays: shipping.maxDays,
     shippingAmountCents,
     exchangeRate,

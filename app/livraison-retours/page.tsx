@@ -34,11 +34,11 @@ export default function DeliveryReturnsPage() {
           <Clock3 className="text-gold-deep" size={24} />
           <h2 className="mt-5 font-display text-xl font-semibold text-ink">Délai estimé</h2>
           <p className="mt-3">
-            SWELTR vise les destinations internationales, dont les États-Unis, le Canada et le
-            Royaume-Uni, lorsque le transporteur du produit dessert l’adresse. Avant le paiement,
-            seules les méthodes dont l’estimation maximale annoncée ne dépasse pas 10 jours sont
-            proposées. Cette estimation dépend du pays, du produit et des conditions logistiques ;
-            elle n’est pas une garantie de date de réception.
+            SWELTR dessert les destinations proposées au panier lorsque le transporteur du produit
+            accepte l’adresse. Pour la Suisse et la France, nous retenons un délai estimé maximal de
+            10 jours. Pour les autres destinations, un délai plus long peut être proposé jusqu’à
+            30 jours lorsque c’est nécessaire. L’estimation exacte est affichée avant le paiement ;
+            elle dépend du pays et des conditions logistiques et ne garantit pas une date de réception.
           </p>
         </article>
         <article className="rounded-2xl border border-line bg-panel p-6">
