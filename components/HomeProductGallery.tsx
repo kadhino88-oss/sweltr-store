@@ -23,7 +23,7 @@ export default function HomeProductGallery() {
             <article key={product.slug} className="flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
               <Link href={`/produits/${product.slug}`} className="block">
                 <div className="relative aspect-[4/3] bg-white">
-                  <Image src={product.image} alt={product.alt} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className="object-contain p-4" />
+                  <Image src={product.image} alt={product.alt} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw" className={product.slug === "plaid-velours-bulle" ? "object-cover object-[center_74%]" : "object-contain p-4"} />
                 </div>
               </Link>
               <div className="flex flex-1 flex-col p-4">

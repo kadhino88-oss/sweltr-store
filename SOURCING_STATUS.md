@@ -1,11 +1,17 @@
 # SWELTR — état du sourcing fournisseur
-Mise à jour : 23 novembre 2026
+Mise à jour : 7 décembre 2026
+
+## État vérifié le 7 décembre 2026
+- Production au début de cette mise à jour : le déploiement `e0f5874` était READY sur https://sweltr-store-five.vercel.app ; accueil, boutique, catalogue et panier répondaient HTTP 200.
+- Les API de devis et de checkout restent fermées tant que les validations de lancement ne sont pas présentes. Aucun achat, paiement ou envoi réel n’a été effectué.
+- L’accès CJ demande une nouvelle validation humaine. Les références, stocks et devis fournisseur doivent être recontrôlés dans le compte avant de rendre d’autres articles commandables.
+- La limite de livraison appliquée par le checkout est une estimation maximale annoncée de 10 jours par destination. Ce n’est pas une garantie de réception ; si aucun transporteur ne respecte cette limite pour le panier choisi, le devis et le checkout restent fermés.
 
 ## Contrôle de lancement du 13 novembre 2026
 - Les 26 images actuellement utilisées ont été copiées dans `public/images/catalog/` et les 44 références des catalogues ont été remplacées par des chemins locaux. Les images montrent les bons articles, mais certaines photos contiennent encore les marquages du fabricant visibles sur le produit.
 - Les prix confirmés des kits restent 36,99 CHF, 52,99 CHF et 62,99 CHF. Les prix unitaires gants 36,99 CHF, écharpe 16,00 CHF et chaussettes 10,00 CHF reprennent l’écart exact entre les prix des kits ; leur marge fournisseur et leur éligibilité logistique restent à confirmer.
 - Le checkout de production n’est pas ouvert : `STORE_SALES_ENABLED` est absent des variables du projet. Le code bloque désormais les paiements en mode test comme en mode réel sans activation explicite.
-- Le code local recalcule le stock et le prix d’achat des variantes, choisit un transporteur disponible par destination et affiche/facture les frais avec son délai estimé, y compris au-delà de 10 jours. La disponibilité et le transporteur sont revérifiés au webhook. Si la vérification post-paiement échoue, le code lance un remboursement idempotent.
+- Le code recalcule le stock et le prix d’achat des variantes, choisit un transporteur disponible par destination et refuse le devis si son délai estimé maximal dépasse 10 jours. La disponibilité et le transporteur sont revérifiés au webhook. Si la vérification post-paiement échoue, le code lance un remboursement idempotent.
 - Le compte CJ a été rouvert via la connexion Google. Le solde fournisseur doit être approvisionné avant de financer des commandes réelles. Les références CJ actuellement reliées au catalogue SWELTR et les transports par destination doivent encore être validés avant l’ouverture des ventes.
 - `STORE_SALES_ENABLED` et `CJ_PAYMENT_FLOW_VALIDATED` sont absents des variables de production ; la vente reste donc fermée. Aucun paiement, achat ni envoi réel n’a été effectué.
 - Les références enregistrées dans le catalogue doivent être vérifiées en direct : le contrôle de nom du produit, stock, coût et délai fait désormais échouer le devis si une VID ne correspond pas à l’article attendu.
@@ -21,7 +27,7 @@ Conserver exactement les sept produits de la collection hiver. Ne pas ajouter de
 - Route admin existante : `app/api/admin/find-vid/route.ts`
 - Site de production indiqué dans le dépôt : https://sweltr-store-five.vercel.app
 - Expédition visée à l’international, notamment aux États-Unis, au Canada et au Royaume-Uni. Les méthodes, coûts et délais CJ restent propres au produit et à la destination ; ne pas appliquer le devis CH de la couverture aux autres pays.
-- Contrôle effectué le 28 octobre 2026 : la page d'accueil de production répond HTTP 200.
+- Contrôles du 7 décembre 2026 : l’accueil, la boutique, le catalogue et le panier de production répondent HTTP 200 ; le déploiement de `main` est READY.
 - Une tentative de lecture d'une route de déploiement protégée par Vercel a été refusée par l'authentification du déploiement. Aucun secret n'a été contourné.
 - La route CJ existante exige `x-admin-secret` et ne cherche que dans `product/myProduct/query`. Sans accès autorisé au secret, le stock réel et les VID ne peuvent pas être interrogés à partir de cette route.
 
@@ -43,7 +49,7 @@ Conserver exactement les sept produits de la collection hiver. Ne pas ajouter de
 - Prix public CJ affiché entre 1,34 et 14,18 USD selon les variantes. Le prix SWELTR reste celui déjà validé : 49,99 CHF.
 - Relevé d’inventaire transmis par le client le 02.11.2026 : 12’681 unités affichées (CJ : 0 ; Factory : 12’681) pour la configuration consultée. La taille et le coloris sélectionnés n’étaient pas indiqués ; le stock peut évoluer.
 - Transport vers CH transmis par le client : YunExpress Ordinary disponible, traitement estimé 1–4 jours pour 55,7 % des commandes, livraison estimée 8–15 jours, frais affichés à 12,45 USD pour la configuration consultée. Ce coût peut varier selon la taille et le conditionnement.
-- Le client confirme que stock et expédition sont établis pour les deux articles documentés ici. La fiche SWELTR affiche le relevé et le délai CH, tout en conservant le prix public de 49,99 CHF. Les données CH ne sont pas des tarifs mondiaux.
+- Le client confirme que le stock et l’expédition ont été consultés pour les deux articles documentés ici. Pour cette configuration de couverture vers CH, l’estimation CJ de 8–15 jours dépasse la limite SWELTR de 10 jours : elle ne peut pas produire de devis achetable tant qu’une autre méthode conforme n’est pas confirmée. La fiche SWELTR conserve le prix public de 49,99 CHF. Les données CH ne sont pas des tarifs mondiaux.
 
 ### Chaussettes thermiques et écharpe chauffante — fiches candidates, lien exact au SKU SWELTR non établi
 - Une fiche CJ de chaussettes polaire indique une paire, taille unique, 8 couleurs, polyester et semelle antidérapante : https://cjdropshipping.com/product/winter-warm-fuzzy-coral-fleece-socks-women-men-velvet-thickened-home-sleepping-floor-socks-p-1732222258162585600.html
@@ -106,7 +112,7 @@ Conserver exactement les sept produits de la collection hiver. Ne pas ajouter de
 8. Ne pas activer le paiement automatique CJ. Le code protège les paiements derrière `CJ_PAYMENT_FLOW_VALIDATED`; ne pas modifier cette garde sans test complet.
 
 ## Statut synthétique
-- Page de production : répond HTTP 200 lors du contrôle.
+- Page de production : répond HTTP 200 lors des contrôles du 7 décembre 2026 ; checkout fermé par les gardes de lancement.
 - Sept produits conservés.
 - Stocks et expéditions : relevés documentés pour la couverture vers CH et une variante du pyjama-plaid vers FR/UK/CA/US ; les autres produits et destinations ne sont pas tous confirmés.
 - Ensemble thermique noir épais : NON VALIDÉ.

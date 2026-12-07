@@ -121,7 +121,7 @@ export default async function WinterProductPage({ params }: { params: Promise<{ 
 
         <section className="mt-5 grid overflow-hidden rounded-[2rem] border border-slate-200 bg-white shadow-sm lg:grid-cols-2">
           <div className="bg-slate-100 p-3 sm:p-5">
-            <div className="relative aspect-square overflow-hidden rounded-2xl bg-white"><Image src={product.image} alt={product.alt} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className="object-contain p-4"/><span className="absolute bottom-4 left-4 rounded-full border border-white/50 bg-slate-950/75 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white">{product.category}</span></div>
+            <div className="relative aspect-square overflow-hidden rounded-2xl bg-white"><Image src={product.image} alt={product.alt} fill priority sizes="(max-width: 1024px) 100vw, 50vw" className={product.slug === "plaid-velours-bulle" ? "object-cover object-[center_74%]" : "object-contain p-4"}/><span className="absolute bottom-4 left-4 rounded-full border border-white/50 bg-slate-950/75 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-widest text-white">{product.category}</span></div>
             {(product.images?.length ?? 0) > 1 && <div className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6" aria-label="Photos du produit">{product.images?.slice(0, 8).map((image, index) => <div key={image} className="relative aspect-square overflow-hidden rounded-xl border border-slate-200 bg-white"><Image src={image} alt={`${product.name} — photo ${index + 1}`} fill sizes="(max-width: 640px) 22vw, 100px" className="object-contain p-1"/></div>)}</div>}
           </div>
 

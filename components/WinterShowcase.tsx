@@ -22,6 +22,7 @@ export default function WinterShowcase() {
   const reduceMotion = useReducedMotion();
   const featured = TIERS.find((tier) => tier.id === "trio")!;
   const pricedProducts = WINTER_PRODUCTS.filter((product) => product.retailPrice !== undefined);
+  const upcomingProducts = pricedProducts.filter((product) => product.availability === "planned");
   const transition = reduceMotion ? { duration: 0 } : { duration: 0.5, ease: "easeOut" as const };
 
   return (
@@ -30,7 +31,7 @@ export default function WinterShowcase() {
         <div className="relative isolate overflow-hidden rounded-[1.5rem] border border-white/15 bg-[#10151D] shadow-2xl md:rounded-[2rem]">
           <Image src="/images/sweltr-winter-hero.png" alt="Salon chaleureux face à un paysage de montagne enneigé" fill priority sizes="100vw" className="z-0 object-cover" />
           <div className="absolute inset-0 z-10 bg-gradient-to-t from-[#08111d]/95 via-[#08111d]/75 to-[#08111d]/45 md:bg-gradient-to-r md:from-[#08111d]/95 md:via-[#08111d]/75 md:to-[#08111d]/20" />
-          <div className="relative z-20 grid gap-6 px-4 py-5 sm:px-7 sm:py-7 xl:min-h-[470px] xl:grid-cols-[minmax(0,1fr)_340px] xl:items-center xl:gap-8 xl:px-10 xl:py-10">
+          <div className="relative z-20 grid gap-6 px-4 py-5 sm:px-7 sm:py-7 xl:min-h-[470px] xl:grid-cols-[minmax(0,1fr)_410px] xl:items-center xl:gap-8 xl:px-10 xl:py-10">
             <motion.div initial={reduceMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={transition} className="order-last max-w-3xl xl:order-none">
               <p className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-black/40 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-amber-200"><Snowflake size={14}/> Collection hiver</p>
               <p className="mt-5 font-mono text-xs font-bold uppercase tracking-[.2em] text-amber-300 sm:text-sm">Confort en toute saison</p>
@@ -61,6 +62,22 @@ export default function WinterShowcase() {
                 <Link href="/produit/kit-grand-froid" className="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-xs font-bold text-slate-900 transition hover:border-amber-500 hover:bg-amber-50">Détails du kit</Link>
                 <AddToCartButton tierId={featured.id} compact />
               </div>
+              {upcomingProducts.length > 0 && <div className="mt-4 border-t border-slate-200 pt-3">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-slate-600 sm:text-[10px]">Autres produits d’hiver</p>
+                  <Link href="/produits" className="text-[10px] font-bold text-amber-800 underline underline-offset-2">Tout voir</Link>
+                </div>
+                <div className="mt-2 grid grid-cols-3 gap-2" aria-label="Produits complémentaires de la collection hiver">
+                  {upcomingProducts.map((product) => <Link key={product.slug} href={`/produits/${product.slug}`} aria-label={`Découvrir ${product.name}, prix public ${formatPrice(product.retailPrice!)}, sélection en préparation`} className="group min-w-0 rounded-xl border border-slate-200 bg-white p-1.5 transition hover:border-amber-400 hover:bg-amber-50/50 sm:p-2">
+                    <span className="relative block aspect-[4/3] overflow-hidden rounded-lg bg-slate-50">
+                      <Image src={product.image} alt={product.alt} fill sizes="(max-width: 640px) 30vw, 120px" className={`transition duration-300 group-hover:scale-105 ${product.slug === "plaid-velours-bulle" ? "object-cover object-[center_74%]" : "object-contain p-1"}`} />
+                    </span>
+                    <span className="mt-1 block truncate text-[9px] font-bold leading-4 text-slate-900 sm:text-[10px]">{product.name}</span>
+                    <span className="block truncate text-[9px] text-slate-500">En préparation</span>
+                    <span className="block text-[10px] font-black text-slate-950 sm:text-xs">{product.retailPrice !== undefined ? formatPrice(product.retailPrice) : "Bientôt disponible · prix à confirmer"}</span>
+                  </Link>)}
+                </div>
+              </div>}
             </motion.aside>
           </div>
         </div>
