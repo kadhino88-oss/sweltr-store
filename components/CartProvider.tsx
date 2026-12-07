@@ -4,16 +4,16 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { TIERS } from "@/lib/data";
 import { WINTER_PRODUCTS } from "@/lib/winter-products";
 
-export type CartItem = { tierId?: string; productSlug?: string; quantity: number };
+export type CartItem = { tierId?: string; productSlug?: string; variantId?: string; quantity: number };
 
 type CartContextValue = {
   items: CartItem[];
   count: number;
   ready: boolean;
   addItem: (tierId: string, quantity?: number) => void;
-  addProductItem: (productSlug: string, quantity?: number) => void;
-  setQuantity: (id: string, quantity: number, kind?: "kit" | "product") => void;
-  removeItem: (id: string, kind?: "kit" | "product") => void;
+  addProductItem: (productSlug: string, quantity?: number, variantId?: string) => void;
+  setQuantity: (id: string, quantity: number, kind?: "kit" | "product", variantId?: string) => void;
+  removeItem: (id: string, kind?: "kit" | "product", variantId?: string) => void;
   clearCart: () => void;
 };
 
@@ -25,25 +25,39 @@ function normalizeCart(value: unknown): CartItem[] {
   const quantities = new Map<string, number>();
   for (const row of value) {
     if (!row || typeof row !== "object") continue;
-    const item = row as { tierId?: unknown; productSlug?: unknown; quantity?: unknown };
-    const id = typeof item.tierId === "string" && TIERS.some((tier) => tier.id === item.tierId)
-      ? { tierId: item.tierId, key: `kit:${item.tierId}` }
-      : typeof item.productSlug === "string" && WINTER_PRODUCTS.some((product) => product.slug === item.productSlug && product.availability === "existing" && product.retailPrice !== undefined)
-        ? { productSlug: item.productSlug, key: `product:${item.productSlug}` }
-        : null;
-    if (!id) continue;
+    const item = row as { tierId?: unknown; productSlug?: unknown; variantId?: unknown; quantity?: unknown };
+    if (typeof item.tierId === "string" && TIERS.some((tier) => tier.id === item.tierId)) {
+      const quantity = Number(item.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) continue;
+      const key = `kit:${item.tierId}`;
+      quantities.set(key, Math.min(10, (quantities.get(key) ?? 0) + quantity));
+      continue;
+    }
+    const rawSlug = typeof item.productSlug === "string" ? item.productSlug : "";
+    const productSlug = rawSlug === "gants-chauffants" ? "gants-thermiques-hiver" : rawSlug;
+    const product = WINTER_PRODUCTS.find((candidate) => candidate.slug === productSlug && candidate.availability === "existing" && candidate.retailPrice !== undefined);
+    if (!product) continue;
+    const variantId = product.purchaseVariants?.some((variant) => variant.id === item.variantId)
+      ? item.variantId as string
+      : product.purchaseVariants?.[0]?.id;
     const quantity = Number(item.quantity);
     if (!Number.isInteger(quantity) || quantity < 1) continue;
-    quantities.set(id.key, Math.min(10, (quantities.get(id.key) ?? 0) + quantity));
+    const key = `product:${product.slug}:${variantId ?? ""}`;
+    quantities.set(key, Math.min(10, (quantities.get(key) ?? 0) + quantity));
   }
   const kits = TIERS.flatMap((tier) => {
     const quantity = quantities.get(`kit:${tier.id}`);
     return quantity ? [{ tierId: tier.id, quantity }] : [];
   });
-  const products = WINTER_PRODUCTS.flatMap((product) => {
-    const quantity = quantities.get(`product:${product.slug}`);
-    return quantity ? [{ productSlug: product.slug, quantity }] : [];
-  });
+  const products = WINTER_PRODUCTS.flatMap((product) => (product.purchaseVariants?.length
+    ? product.purchaseVariants.map((variant) => {
+      const quantity = quantities.get(`product:${product.slug}:${variant.id}`);
+      return quantity ? { productSlug: product.slug, variantId: variant.id, quantity } : null;
+    }).filter((item): item is { productSlug: string; variantId: string; quantity: number } => item !== null)
+    : (() => {
+      const quantity = quantities.get(`product:${product.slug}:`);
+      return quantity ? [{ productSlug: product.slug, quantity }] : [];
+    })()));
   return [...kits, ...products];
 }
 
@@ -72,17 +86,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     ]));
   }, []);
 
-  const addProductItem = useCallback((productSlug: string, quantity = 1) => {
+  const addProductItem = useCallback((productSlug: string, quantity = 1, variantId?: string) => {
     const product = WINTER_PRODUCTS.find((candidate) => candidate.slug === productSlug && candidate.availability === "existing" && candidate.retailPrice !== undefined);
     if (!product || !Number.isInteger(quantity) || quantity < 1) return;
+    const selectedVariantId = product.purchaseVariants?.length
+      ? variantId ?? product.purchaseVariants[0].id
+      : undefined;
+    if (product.purchaseVariants?.length && !product.purchaseVariants.some((variant) => variant.id === selectedVariantId)) return;
     setItems((current) => normalizeCart([
-      ...current.filter((item) => item.productSlug !== productSlug),
-      { productSlug, quantity: Math.min(10, (current.find((item) => item.productSlug === productSlug)?.quantity ?? 0) + quantity) },
+      ...current.filter((item) => !(item.productSlug === productSlug && item.variantId === selectedVariantId)),
+      { productSlug, ...(selectedVariantId ? { variantId: selectedVariantId } : {}), quantity: Math.min(10, (current.find((item) => item.productSlug === productSlug && item.variantId === selectedVariantId)?.quantity ?? 0) + quantity) },
     ]));
   }, []);
 
-  const setQuantity = useCallback((id: string, quantity: number, kind: "kit" | "product" = "kit") => {
-    const matches = (item: CartItem) => kind === "kit" ? item.tierId === id : item.productSlug === id;
+  const setQuantity = useCallback((id: string, quantity: number, kind: "kit" | "product" = "kit", variantId?: string) => {
+    const matches = (item: CartItem) => kind === "kit" ? item.tierId === id : item.productSlug === id && item.variantId === variantId;
     if (!Number.isInteger(quantity) || quantity < 1) {
       setItems((current) => current.filter((item) => !matches(item)));
       return;
@@ -92,8 +110,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       : item)));
   }, []);
 
-  const removeItem = useCallback((id: string, kind: "kit" | "product" = "kit") => {
-    setItems((current) => current.filter((item) => kind === "kit" ? item.tierId !== id : item.productSlug !== id));
+  const removeItem = useCallback((id: string, kind: "kit" | "product" = "kit", variantId?: string) => {
+    setItems((current) => current.filter((item) => kind === "kit" ? item.tierId !== id : !(item.productSlug === id && item.variantId === variantId)));
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);

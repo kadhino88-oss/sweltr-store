@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import Footer from "@/components/Footer";
 import SiteHeader from "@/components/SiteHeader";
@@ -44,11 +44,11 @@ const productGuides: Record<string, { forWho: string; reason: string; use: strin
     use: "Consulte le guide des tailles avant de choisir et respecte l’étiquette pour l’entretien.",
     caution: "Vérifie la taille choisie et les instructions de lavage indiquées sur l’étiquette du vêtement.",
   },
-  "gants-chauffants": {
-    forWho: "Pour les trajets, les promenades et les journées froides où tu veux un accessoire dédié aux mains.",
-    reason: "Choisis la paire seule pour équiper tes mains, ou retrouve-la dans les kits d’hiver SWELTR.",
-    use: "Utilise les gants selon la notice du modèle livré. Elle indique les consignes exactes d’alimentation, de réglage, d’entretien et d’utilisation.",
-    caution: "Lis la notice avant la première utilisation. N’utilise pas un accessoire chauffant si son câble ou son boîtier est visiblement endommagé.",
+  "gants-thermiques-hiver": {
+    forWho: "Pour les trajets, les promenades et les journées fraîches où une paire de gants pratique complète ta tenue d’hiver.",
+    reason: "Tu peux les choisir seuls à 36,99 CHF ou retrouver le coloris beige dans les trois kits SWELTR. La fiche précise les coloris, la matière, les dimensions et le contenu avant l’achat.",
+    use: "Enfile la paire en choisissant le coloris souhaité. Vérifie que la taille unique convient à ta main et suis les indications d’entretien de l’étiquette du produit.",
+    caution: "La taille est unique : compare les dimensions indiquées (environ 23,5 × 9,5 × 3 cm) avec tes besoins avant de commander. La matière principale indiquée est la fibre acrylique.",
   },
   "echarpe-chauffante": {
     forWho: "Pour les personnes qui souhaitent ajouter un accessoire pour le cou à leur équipement d’hiver.",
@@ -65,12 +65,12 @@ const productGuides: Record<string, { forWho: string; reason: string; use: strin
 };
 
 export function generateStaticParams() {
-  return WINTER_PRODUCTS.map((product) => ({ slug: product.slug }));
+  return [...WINTER_PRODUCTS.map((product) => ({ slug: product.slug })), { slug: "gants-chauffants" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const product = getWinterProduct(slug);
+  const product = getWinterProduct(slug === "gants-chauffants" ? "gants-thermiques-hiver" : slug);
   if (!product) return {};
   const title = `${product.name}${product.retailPrice !== undefined ? ` à ${formatPrice(product.retailPrice)}` : ""} | SWELTR`;
   const description = product.availability === "existing"
@@ -88,12 +88,13 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function WinterProductPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  if (slug === "gants-chauffants") permanentRedirect("/produits/gants-thermiques-hiver");
   const product = getWinterProduct(slug);
   if (!product) notFound();
 
   const isAvailable = product.availability === "existing";
   const guide = productGuides[product.slug];
-  const relatedTiers = product.slug === "gants-chauffants"
+  const relatedTiers = product.slug === "gants-thermiques-hiver"
     ? TIERS
     : product.slug === "echarpe-chauffante"
       ? TIERS.filter((tier) => tier.id === "duo" || tier.id === "trio")
@@ -137,8 +138,8 @@ export default async function WinterProductPage({ params }: { params: Promise<{ 
             </ul>
 
             {isAvailable && <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-              <p className="inline-flex items-center gap-2 text-sm font-bold"><CheckCircle2 size={17} className="text-emerald-700"/>Disponible dans les kits d’hiver</p>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Le prix affiché correspond au kit complet indiqué sur la fiche.</p>
+              <p className="inline-flex items-center gap-2 text-sm font-bold"><CheckCircle2 size={17} className="text-emerald-700"/>Disponible à l’unité et dans les kits</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Le prix indiqué ici est celui de l’article seul. Chaque kit affiche son contenu et son tarif complet.</p>
             </div>}
 
             {isAvailable && <div className="mt-6"><p className="text-xs font-bold uppercase tracking-widest text-slate-500">Kits qui contiennent cet article</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{relatedTiers.map((tier) => <Link key={tier.id} href={`/produit/${tier.slug}`} className="rounded-xl border border-slate-200 bg-white p-3 transition hover:border-amber-400 hover:bg-amber-50"><span className="block text-sm font-bold">{tier.name}</span><span className="mt-1 block text-lg font-black">{formatPrice(tier.price)}</span><span className="mt-1 block text-[11px] leading-4 text-slate-600">{tier.items.join(" · ")}</span></Link>)}</div></div>}
@@ -163,7 +164,7 @@ export default async function WinterProductPage({ params }: { params: Promise<{ 
 
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 md:p-8" aria-labelledby="product-faq-title"><p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-amber-700">Questions fréquentes</p><h2 id="product-faq-title" className="mt-2 text-2xl font-black">Ce qu’il faut savoir avant de choisir</h2><div className="mt-4 divide-y divide-slate-200">
           <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Peut-on commander cet article seul ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable && product.retailPrice !== undefined ? `Oui. ${product.name} est disponible seul à ${formatPrice(product.retailPrice)}. Tu peux aussi le retrouver dans les kits associés.` : "Cet article est présenté dans la sélection SWELTR. Consulte le catalogue pour découvrir les produits actuellement proposés."}</p></details>
-          <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Quel est son prix ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable ? "Les kits confirmés coûtent 36,99 CHF (Solo Chaleur Mains), 52,99 CHF (Duo Chaleur Totale) et 62,99 CHF (Kit Grand Froid). La fiche de chaque kit précise son contenu." : product.retailPrice !== undefined ? `Le prix public SWELTR est ${formatPrice(product.retailPrice)}. La commande sera ouverte après vérification finale des variantes et de l’expédition.` : "Bientôt disponible · prix à confirmer. Le tarif sera publié après validation de la référence et des coûts de livraison."}</p></details>
+          <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Quel est son prix ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable && product.retailPrice !== undefined ? `${product.name} coûte ${formatPrice(product.retailPrice)} à l’unité. Les kits associés ont leurs propres prix et leur composition est détaillée sur chaque fiche.` : product.retailPrice !== undefined ? `Le prix public SWELTR est ${formatPrice(product.retailPrice)}. La commande sera ouverte après vérification finale des variantes et de l’expédition.` : "Bientôt disponible · prix à confirmer. Le tarif sera publié après validation de la référence et des coûts de livraison."}</p></details>
           <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Pourquoi acheter chez SWELTR ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">Tu peux comparer le contenu exact des kits, voir leur prix complet avant de choisir et consulter les consignes disponibles. Les nouveautés qui ne sont pas encore validées restent clairement indiquées comme en préparation.</p></details>
         </div></section>
       </div>

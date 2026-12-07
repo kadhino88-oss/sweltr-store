@@ -8,7 +8,7 @@ const siteUrl = getSiteUrl();
 export const metadata: Metadata = {
   title: "Guides et conseils contre le froid — SWELTR",
   description:
-    "Retrouve les guides SWELTR pour comparer les accessoires d’hiver, mieux choisir tes gants chauffants et vérifier les détails avant l’achat.",
+    "Retrouve les guides SWELTR pour comparer les accessoires d’hiver, choisir tes gants thermiques et vérifier les détails avant l’achat.",
   alternates: { canonical: `${siteUrl}/guides` },
   openGraph: { title: "Guides et conseils d’hiver — SWELTR", description: "Des repères pratiques pour choisir et utiliser les accessoires d’hiver SWELTR.", url: `${siteUrl}/guides`, siteName: "SWELTR", locale: "fr_CH", type: "website" },
 };
@@ -22,9 +22,9 @@ const guides = [
     readingTime: "5 min de lecture",
   },
   {
-    href: "/guide/gants-chauffants-avis",
-    title: "Bien choisir ses gants chauffants",
-    description: "Autonomie, température, recharge et entretien : les critères à comparer.",
+    href: "/guide/gants-thermiques-hiver",
+    title: "Bien choisir ses gants thermiques",
+    description: "Matière, taille, coloris et contenu des kits : les repères à comparer.",
     category: "Mains",
     readingTime: "4 min de lecture",
   },

@@ -40,7 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
 
   const guidePages: MetadataRoute.Sitemap = [
-    "gants-chauffants-avis",
+    "gants-thermiques-hiver",
     "ne-plus-avoir-froid-hiver",
     "cadeaux-hiver-chauffants",
     "chaussettes-thermiques-pieds-froids",

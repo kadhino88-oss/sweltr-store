@@ -13,7 +13,7 @@ const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
 
 export const metadata: Metadata = {
   title: "Kits d’hiver et accessoires de confort | SWELTR",
-  description: "Découvrez les trois kits d’hiver SWELTR : gants chauffants, écharpe chauffante USB et chaussettes thermiques. Contenu et prix confirmés visibles dès l’accueil.",
+  description: "Découvrez les gants thermiques d’hiver, l’écharpe chauffante USB et les chaussettes thermiques SWELTR. Comparez les produits individuels et les trois kits avec leurs prix en CHF.",
   alternates: { canonical: siteUrl.replace(/\/$/, "") },
   openGraph: { title: "SWELTR — Les kits d’hiver", description: "Comparez les kits SWELTR et leurs accessoires pour l’hiver. Prix en CHF et contenu affichés.", url: siteUrl.replace(/\/$/, ""), siteName: "SWELTR", locale: "fr_CH", type: "website", images: [{ url: "/images/sweltr-winter-hero.png", alt: "Ambiance d’hiver chaleureuse SWELTR" }] },
 };

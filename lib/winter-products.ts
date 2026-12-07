@@ -14,6 +14,8 @@ export type WinterProduct = {
   retailPrice?: number;
   /** Variantes client confirmées. */
   variants?: string[];
+  /** Choix de variante reliés à une référence fournisseur vérifiée. */
+  purchaseVariants?: Array<{ id: string; label: string }>;
   href?: string;
 };
 
@@ -60,22 +62,35 @@ export const WINTER_PRODUCTS: WinterProduct[] = [
     retailPrice: 29.99,
   },
   {
-    slug: "gants-chauffants",
-    name: "Gants chauffants",
+    slug: "gants-thermiques-hiver",
+    name: "Gants thermiques d’hiver",
     eyebrow: "CHALEUR EN MOUVEMENT",
-    short: "Une paire de gants chauffants proposée seule ou dans les kits d’hiver SWELTR.",
-    description: "Cette paire de gants chauffants est disponible seule à 36,99 CHF, ainsi que dans le Solo Chaleur Mains, le Duo Chaleur Totale et le Kit Grand Froid. Suis les consignes de la notice fournie pour l’alimentation, l’utilisation et l’entretien du modèle.",
-    image: "/images/catalog/product-038fa3284733.jpg",
+    short: "Une paire de gants à doigts en fibre acrylique, pensée pour accompagner les trajets et les sorties d’hiver.",
+    description: "Une paire de gants d’hiver à doigts pour couvrir les mains lors des trajets et des sorties par temps frais. La fiche du modèle indique une matière principale en fibre acrylique et une fonction de maintien au chaud. Leur format couvre chaque doigt tout en gardant une coupe familière. La taille est unique : environ 23,5 × 9,5 × 3 cm. Choisis un coloris avant l’ajout au panier ; le kit Solo comprend le coloris beige.",
+    image: "/images/catalog/winter-gloves-colors.webp",
     images: [
-      "/images/catalog/product-038fa3284733.jpg",
-      "/images/catalog/product-c5e22899ade2.jpg",
-      "/images/catalog/product-fb0b401e07d0.jpg",
+      "/images/catalog/winter-gloves-colors.webp",
+      "/images/catalog/winter-gloves-pair.webp",
+      "/images/catalog/winter-gloves-worn.webp",
     ],
-    alt: "Gants chauffants",
-    highlights: ["Disponible seul ou dans les trois kits d’hiver", "Prix à l’unité : 36,99 CHF", "Notice du modèle à consulter avant usage"],
-    category: "Accessoires chauffants",
+    alt: "Gants thermiques d’hiver SWELTR présentés en coloris rose, brun, gris et noir",
+    highlights: ["Fibre acrylique · taille unique", "Cinq coloris au choix", "Disponibles seuls ou dans les trois kits d’hiver"],
+    category: "Gants d’hiver",
     availability: "existing",
     retailPrice: 36.99,
+    variants: [
+      "Coloris : beige, noir, brun, gris et rose",
+      "Taille unique : environ 23,5 × 9,5 × 3 cm",
+      "Matière principale indiquée : fibre acrylique",
+      "Contenu : une paire de gants",
+    ],
+    purchaseVariants: [
+      { id: "1715565863660687360", label: "Beige" },
+      { id: "1715565863715213312", label: "Noir" },
+      { id: "1715565863551635456", label: "Brun" },
+      { id: "1715565863769739264", label: "Gris" },
+      { id: "1715565863606161408", label: "Rose" },
+    ],
     href: "/boutique",
   },
   {

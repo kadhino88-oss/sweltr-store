@@ -19,20 +19,20 @@ const kitGuides: Record<string, { who: string; benefit: string; usage: string; p
   solo: {
     who: "Pour celles et ceux qui souhaitent équiper leurs mains lors des trajets, promenades ou journées froides.",
     benefit: "Le Solo est une formule ciblée : une paire de gants, un prix complet facile à repérer et aucun accessoire supplémentaire à choisir.",
-    usage: "Utilise les gants selon la notice du modèle livré. Les consignes détaillées d’alimentation, de recharge, de réglage et d’entretien doivent être celles fournies avec l’article.",
-    precaution: "Avant la première utilisation, lis la notice du fabricant et respecte les précautions indiquées pour les accessoires chauffants. N’utilise pas un article dont le câble ou le boîtier serait visiblement endommagé.",
+    usage: "Enfile la paire et vérifie que la taille unique te convient. Pour le nettoyage, suis l’étiquette d’entretien du produit livré.",
+    precaution: "La taille unique mesure environ 23,5 × 9,5 × 3 cm. Compare ces dimensions à tes besoins avant de choisir ; la matière principale indiquée est la fibre acrylique.",
   },
   duo: {
     who: "Pour celles et ceux qui souhaitent réunir des accessoires pour les mains et le cou dans un même kit.",
     benefit: "Le Duo réunit deux accessoires pour les mains et le cou dans un seul kit. Tu peux vérifier les articles inclus et le prix total avant de l’ajouter au panier.",
-    usage: "Suis les notices fournies pour chacun des articles. Elles précisent le branchement, l’utilisation, les réglages éventuels et l’entretien correspondant au modèle livré.",
-    precaution: "Lis les consignes du fabricant avant d’utiliser ou de nettoyer les accessoires chauffants. N’utilise pas un article dont le câble ou le boîtier serait visiblement endommagé.",
+    usage: "Enfile les gants thermiques et vérifie qu’ils te vont. Pour l’écharpe chauffante USB, suis la notice du modèle livré pour l’alimentation, l’utilisation et l’entretien.",
+    precaution: "Vérifie les mesures de taille unique des gants avant de choisir. Pour l’écharpe, respecte la notice et n’utilise pas un article dont le câble ou le boîtier serait visiblement endommagé.",
   },
   trio: {
     who: "Pour celles et ceux qui préfèrent réunir trois accessoires d’hiver dans un seul kit.",
     benefit: "C’est la composition la plus complète de la sélection d’hiver : les mains, le cou et les pieds sont représentés par un article chacun, détaillés dans le contenu du kit.",
-    usage: "Suis la notice de chaque accessoire. Les gants et l’écharpe s’utilisent selon les consignes du modèle livré ; les consignes d’entretien des chaussettes figurent sur leur étiquette.",
-    precaution: "Lis les consignes du fabricant pour les accessoires chauffants avant utilisation. N’utilise pas un article dont le câble ou le boîtier serait visiblement endommagé.",
+    usage: "Porte les gants thermiques selon tes besoins, suis la notice de l’écharpe chauffante USB et consulte l’étiquette des chaussettes pour leur entretien.",
+    precaution: "Vérifie les dimensions des gants taille unique. Pour l’écharpe chauffante, suis les consignes du fabricant et n’utilise pas un article dont le câble ou le boîtier serait visiblement endommagé.",
   },
 };
 
@@ -54,7 +54,7 @@ export default function ProductDetailClient({ tier }: { tier: Tier }) {
   const faqs = [
     { question: "Que contient ce kit ?", answer: tier.items.join(" · ") + "." },
     { question: "Quelle est la différence avec les autres kits ?", answer: `${tier.name} : ${tier.items.join(", ")}. Tu peux comparer les contenus et les tarifs sur la page boutique.` },
-    { question: "Quelles sont l’autonomie et les consignes d’entretien ?", answer: "Ces informations dépendent du modèle fourni. Consulte la notice jointe à chaque article ; seules les caractéristiques confirmées sont publiées sur le site." },
+    { question: "Quelles sont les consignes d’utilisation et d’entretien ?", answer: "Vérifie la taille unique des gants et suis l’étiquette pour leur entretien. Pour l’écharpe chauffante du Duo et du Kit Grand Froid, consulte la notice jointe au modèle." },
     { question: "Où livrez-vous et quels sont les délais ?", answer: "Les destinations et délais sont précisés avant le paiement et sur la page Livraison et retours. Ils dépendent de la destination et du traitement logistique." },
   ];
 
@@ -106,7 +106,7 @@ export default function ProductDetailClient({ tier }: { tier: Tier }) {
                 <ShoppingBag size={16} />Ajouter au panier et voir le récapitulatif
               </button>
             </div>
-            <p className="mt-4 text-xs leading-5 text-slate-500">Les accessoires chauffants doivent être utilisés conformément à la notice du fabricant.</p>
+            <p className="mt-4 text-xs leading-5 text-slate-500">Les gants suivent l’étiquette d’entretien du produit. Toute écharpe chauffante incluse doit être utilisée selon sa notice.</p>
           </div>
         </section>
 

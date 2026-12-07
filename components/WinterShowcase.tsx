@@ -36,7 +36,7 @@ export default function WinterShowcase() {
               <p className="inline-flex items-center gap-2 rounded-full border border-amber-200/40 bg-black/40 px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-[.2em] text-amber-200"><Snowflake size={14}/> Collection hiver</p>
               <p className="mt-5 font-mono text-xs font-bold uppercase tracking-[.2em] text-amber-300 sm:text-sm">Confort en toute saison</p>
               <h1 className="mt-2 max-w-2xl font-display text-3xl font-black leading-[1.05] text-white sm:text-4xl md:text-5xl lg:text-6xl">SWELTR, les essentiels pour l’hiver.</h1>
-              <p className="mt-4 max-w-2xl text-sm leading-6 text-white/90 sm:text-base sm:leading-7">Découvre nos trois kits d’hiver : gants chauffants, écharpe chauffante USB et chaussettes thermiques. Chaque fiche indique clairement les articles inclus et le prix du kit.</p>
+              <p className="mt-4 max-w-2xl text-sm leading-6 text-white/90 sm:text-base sm:leading-7">Découvre nos trois kits d’hiver : gants thermiques, écharpe chauffante USB et chaussettes thermiques. Chaque fiche indique clairement les articles inclus et le prix du kit.</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link href="/boutique" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:-translate-y-0.5 hover:bg-amber-300">Découvrir les kits <ArrowRight size={17}/></Link>
                 <Link href="/produits" className="inline-flex min-h-12 items-center rounded-full border border-white/60 bg-black/20 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10">Voir tous les produits</Link>
@@ -49,7 +49,7 @@ export default function WinterShowcase() {
                 <ShieldCheck size={20} className="mt-1 shrink-0 text-amber-700" aria-label="Contenu du kit détaillé" />
               </div>
               <div className="mt-3 grid grid-cols-3 gap-2">
-                {[PRODUCT_IMAGES.heatedGloves, PRODUCT_IMAGES.heatedScarf, PRODUCT_IMAGES.thermalSocks].map((src, index) => <div key={src} className="relative aspect-square overflow-hidden rounded-xl bg-slate-50">
+                {[PRODUCT_IMAGES.winterGloves, PRODUCT_IMAGES.heatedScarf, PRODUCT_IMAGES.thermalSocks].map((src, index) => <div key={src} className="relative aspect-square overflow-hidden rounded-xl bg-slate-50">
                   <Image src={src} alt={featured.items[index]} fill sizes="(max-width: 640px) 24vw, 100px" className="object-contain p-1" />
                 </div>)}
               </div>

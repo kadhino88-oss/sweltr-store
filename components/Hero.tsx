@@ -19,7 +19,7 @@ export default function Hero() {
             L’hiver dehors. Le confort avec toi.
           </h1>
           <p className="mt-5 max-w-lg text-base leading-relaxed text-[#D9DEE7] md:text-lg">
-            Gants chauffants, écharpe et chaussettes thermiques : découvre les kits SWELTR.
+            Gants thermiques, écharpe chauffante et chaussettes : découvre les kits SWELTR.
           </p>
           <Link
             href="/boutique"
@@ -31,12 +31,12 @@ export default function Hero() {
 
         <div className="grid grid-cols-2 grid-rows-2 gap-3">
           <Link
-            href="/produit/solo"
+              href="/produits/gants-thermiques-hiver"
             className="group relative row-span-2 min-h-[18rem] overflow-hidden rounded-2xl bg-panel2 md:min-h-[25rem]"
           >
             <Image
-              src={PRODUCT_IMAGES.heatedGloves}
-              alt="Gants chauffants SWELTR"
+              src={PRODUCT_IMAGES.winterGloves}
+              alt="Gants thermiques d’hiver SWELTR"
               fill
               priority
               sizes="(max-width: 768px) 60vw, 30vw"
@@ -44,7 +44,7 @@ export default function Hero() {
               unoptimized
             />
             <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/80 to-transparent px-4 pb-4 pt-12 font-display text-sm font-semibold text-white">
-              Gants chauffants
+              Gants thermiques d’hiver
             </span>
           </Link>
           <Link

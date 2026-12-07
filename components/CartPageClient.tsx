@@ -15,6 +15,8 @@ import KitCompositionImage from "@/components/KitCompositionImage";
 
 type CartDisplayItem = {
   id: string;
+  variantId?: string;
+  variantLabel?: string;
   kind: "kit" | "product";
   quantity: number;
   name: string;
@@ -37,10 +39,12 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
       return tier ? [{ id: item.tierId, kind: "kit", quantity: item.quantity, name: tier.name, description: tier.items.join(" · "), price: tier.price, tier }] : [];
     }
     const product = WINTER_PRODUCTS.find((candidate) => candidate.slug === item.productSlug && candidate.availability === "existing" && candidate.retailPrice !== undefined);
-    return product ? [{ id: product.slug, kind: "product" as const, quantity: item.quantity, name: product.name, description: product.short, price: product.retailPrice!, image: product.image }] : [];
+    if (!product) return [];
+    const variant = product.purchaseVariants?.find((candidate) => candidate.id === item.variantId);
+    return [{ id: product.slug, kind: "product" as const, ...(item.variantId ? { variantId: item.variantId } : {}), ...(variant ? { variantLabel: variant.label } : {}), quantity: item.quantity, name: product.name, description: [variant ? `Coloris : ${variant.label}.` : "", product.short].filter(Boolean).join(" "), price: product.retailPrice!, image: product.image }];
   }), [items]);
   const subtotal = details.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const orderItems = useMemo(() => details.map(({ id, kind, quantity }) => kind === "kit" ? { tierId: id, quantity } : { productSlug: id, quantity }), [details]);
+  const orderItems = useMemo(() => details.map(({ id, kind, quantity, variantId }) => kind === "kit" ? { tierId: id, quantity } : { productSlug: id, ...(variantId ? { variantId } : {}), quantity }), [details]);
   const itemsKey = JSON.stringify(orderItems);
   const countryNames = useMemo(() => new Intl.DisplayNames(["fr"], { type: "region" }), []);
   const countries = useMemo(() => SHIPPING_COUNTRIES.map((code) => ({ code, name: countryNames.of(code) || code })).filter((entry) => entry.name !== entry.code).sort((a, b) => a.name.localeCompare(b.name, "fr")), [countryNames]);
@@ -111,7 +115,7 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
           </div>}
           <div className="mt-8 grid items-start gap-6 lg:grid-cols-[1fr_360px]">
             <section aria-label="Articles dans le panier" className="space-y-4">
-              {details.map(({ id, kind, name, description, price, image, tier, quantity }) => <article key={`${kind}:${id}`} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[132px_1fr] sm:p-5">
+              {details.map(({ id, variantId, variantLabel, kind, name, description, price, image, tier, quantity }) => <article key={`${kind}:${id}:${variantId ?? ""}`} className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-[132px_1fr] sm:p-5">
                 <div className="relative aspect-square overflow-hidden rounded-xl bg-slate-50">
                   {kind === "kit" && tier
                     ? <KitCompositionImage tier={tier} className="h-full w-full" />
@@ -124,11 +128,11 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="inline-flex items-center rounded-full border border-slate-200">
-                      <button type="button" onClick={() => setQuantity(id, quantity - 1, kind)} aria-label={`Diminuer la quantité de ${name}`} className="grid h-10 w-10 place-items-center rounded-l-full transition hover:bg-amber-50"><Minus size={15}/></button>
+                      <button type="button" onClick={() => setQuantity(id, quantity - 1, kind, variantId)} aria-label={`Diminuer la quantité de ${name}${variantLabel ? ` ${variantLabel}` : ""}`} className="grid h-10 w-10 place-items-center rounded-l-full transition hover:bg-amber-50"><Minus size={15}/></button>
                       <span className="min-w-10 text-center text-sm font-bold" aria-label={`Quantité : ${quantity}`}>{quantity}</span>
-                      <button type="button" onClick={() => setQuantity(id, quantity + 1, kind)} disabled={quantity >= 10} aria-label={`Augmenter la quantité de ${name}`} className="grid h-10 w-10 place-items-center rounded-r-full transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15}/></button>
+                      <button type="button" onClick={() => setQuantity(id, quantity + 1, kind, variantId)} disabled={quantity >= 10} aria-label={`Augmenter la quantité de ${name}${variantLabel ? ` ${variantLabel}` : ""}`} className="grid h-10 w-10 place-items-center rounded-r-full transition hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-40"><Plus size={15}/></button>
                     </div>
-                    <button type="button" onClick={() => removeItem(id, kind)} className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-red-700"><Trash2 size={15}/> Retirer</button>
+                    <button type="button" onClick={() => removeItem(id, kind, variantId)} className="inline-flex min-h-10 items-center gap-2 text-xs font-semibold text-slate-500 transition hover:text-red-700"><Trash2 size={15}/> Retirer</button>
                   </div>
                 </div>
               </article>)}

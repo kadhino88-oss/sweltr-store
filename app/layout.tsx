@@ -13,11 +13,11 @@ export const metadata: Metadata = {
     shortcut: ["/favicon.svg"],
   },
   title: "SWELTR — Kits d’hiver et accessoires de confort",
-  description: "Choisissez votre kit d’hiver SWELTR : gants chauffants, écharpe chauffante USB et chaussettes thermiques. Contenu et prix clairement indiqués.",
+  description: "Choisissez vos accessoires d’hiver SWELTR : gants thermiques, écharpe chauffante USB et chaussettes thermiques. Comparez les produits seuls et les kits, avec le contenu et les prix affichés.",
   alternates: { canonical: siteUrl },
   openGraph: {
     title: "SWELTR — Kits et accessoires pour l’hiver",
-    description: "Découvrez les kits d’hiver SWELTR et leurs accessoires chauffants.",
+    description: "Découvrez les produits d’hiver SWELTR, disponibles seuls ou en kits.",
     type: "website",
     url: siteUrl,
     siteName: "SWELTR",

@@ -7,7 +7,7 @@ import { PRODUCT_IMAGES } from "@/lib/data";
 import Reveal from "@/components/Reveal";
 
 const ITEMS = [
-  { key: "heatedGloves", label: "Gants chauffants", src: PRODUCT_IMAGES.heatedGloves, href: "/produit/solo" },
+  { key: "winterGloves", label: "Gants thermiques d’hiver", src: PRODUCT_IMAGES.winterGloves, href: "/produits/gants-thermiques-hiver" },
   { key: "heatedScarf", label: "Écharpe chauffante", src: PRODUCT_IMAGES.heatedScarf, href: "/produit/duo" },
   { key: "thermalSocks", label: "Chaussettes thermiques", src: PRODUCT_IMAGES.thermalSocks, href: "/produit/kit-grand-froid" },
 ];

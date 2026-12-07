@@ -2,13 +2,12 @@
 
 import { motion, useMotionValue, useSpring, useTransform } from "framer-motion";
 import Image from "next/image";
-import { Battery, Flame } from "lucide-react";
+import { Hand, Snowflake } from "lucide-react";
 import { PRODUCT_IMAGES } from "@/lib/data";
 
 /**
- * Visuel produit animé : vraie photo des gants chauffants (fournie par CJ
- * Dropshipping), avec flottement, glow pulsé et légère inclinaison 3D au
- * survol de la souris pour garder la page vivante.
+ * Visuel produit animé des gants thermiques d’hiver, avec flottement,
+ * glow pulsé et légère inclinaison 3D au survol de la souris.
  */
 export default function FanVisual({ heat, color }: { heat: number; color: string }) {
   const mx = useMotionValue(0);
@@ -45,8 +44,8 @@ export default function FanVisual({ heat, color }: { heat: number; color: string
         className="relative w-full h-full rounded-[2.5rem] bg-panel border border-line overflow-hidden"
       >
         <Image
-          src={PRODUCT_IMAGES.heatedGloves}
-          alt="Gants chauffants SWELTR"
+          src={PRODUCT_IMAGES.winterGloves}
+          alt="Gants thermiques d’hiver SWELTR"
           fill
           sizes="(max-width: 768px) 90vw, 400px"
           className="object-cover"
@@ -60,14 +59,14 @@ export default function FanVisual({ heat, color }: { heat: number; color: string
           transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut", delay: 0.3 }}
           className="absolute top-6 left-6 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink/85 border border-white/20 font-mono text-[10px] uppercase tracking-widest text-[#F5F7FB] backdrop-blur-sm"
         >
-          <Battery size={12} className="text-gold-strong" /> 4h
+          <Snowflake size={12} className="text-gold-strong" /> Fibre acrylique
         </motion.div>
         <motion.div
           animate={{ y: [0, 10, 0] }}
           transition={{ duration: 3.8, repeat: Infinity, ease: "easeInOut", delay: 0.6 }}
           className="absolute bottom-6 right-6 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink/85 border border-white/20 font-mono text-[10px] uppercase tracking-widest text-[#F5F7FB] backdrop-blur-sm"
         >
-          <Flame size={12} className="text-gold-strong" /> 3 paliers
+          <Hand size={12} className="text-gold-strong" /> Taille unique
         </motion.div>
       </motion.div>
     </div>

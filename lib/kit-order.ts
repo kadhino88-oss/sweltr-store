@@ -2,27 +2,26 @@ import { TIERS, type Tier } from "@/lib/data";
 import { WINTER_PRODUCTS, type WinterProduct } from "@/lib/winter-products";
 
 export type KitOrderLine = { tier: Tier; tierId: string; quantity: number };
-export type StandaloneProductOrderLine = { product: WinterProduct; productSlug: string; quantity: number };
+export type StandaloneProductOrderLine = { product: WinterProduct; productSlug: string; variantId?: string; quantity: number };
 export type StoreOrderLine =
   | ({ kind: "kit" } & KitOrderLine)
   | ({ kind: "product" } & StandaloneProductOrderLine);
 export type CjOrderLine = { vid: string; quantity: number };
 
 const KIT_ITEMS: Record<string, CjOrderLine[]> = {
-  solo: [{ vid: "42BD9CA6-6D95-4B26-8F20-A52375663923", quantity: 1 }],
+  solo: [{ vid: "1715565863660687360", quantity: 1 }],
   duo: [
-    { vid: "42BD9CA6-6D95-4B26-8F20-A52375663923", quantity: 1 },
+    { vid: "1715565863660687360", quantity: 1 },
     { vid: "2410090540221610300", quantity: 1 },
   ],
   trio: [
-    { vid: "42BD9CA6-6D95-4B26-8F20-A52375663923", quantity: 1 },
+    { vid: "1715565863660687360", quantity: 1 },
     { vid: "2410090540221610300", quantity: 1 },
     { vid: "1573872746495488003", quantity: 1 },
   ],
 };
 
 const STANDALONE_ITEMS: Record<string, CjOrderLine[]> = {
-  "gants-chauffants": [{ vid: "42BD9CA6-6D95-4B26-8F20-A52375663923", quantity: 1 }],
   "echarpe-chauffante": [{ vid: "2410090540221610300", quantity: 1 }],
   "chaussettes-thermiques": [{ vid: "1573872746495488003", quantity: 1 }],
 };
@@ -77,22 +76,28 @@ export function normalizeStoreOrder(value: unknown): StoreOrderLine[] | null {
     if (!id) return null;
     const quantity = row.quantity === undefined ? 1 : Number(row.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) return null;
-    const total = (quantities.get(id) ?? 0) + quantity;
+    const key = id.startsWith("product:") && typeof row.variantId === "string"
+      ? `${id}:${row.variantId}`
+      : id;
+    const total = (quantities.get(key) ?? 0) + quantity;
     if (total > 10) return null;
-    quantities.set(id, total);
+    quantities.set(key, total);
   }
 
   const normalized: StoreOrderLine[] = [];
   for (const [key, quantity] of quantities) {
-    const [kind, id] = key.split(":", 2);
+    const [kind, id, variantId] = key.split(":", 3);
     if (kind === "kit") {
       const tier = TIERS.find((candidate) => candidate.id === id);
       if (!tier) return null;
       normalized.push({ kind: "kit", tier, tierId: id, quantity });
     } else {
-      const product = WINTER_PRODUCTS.find((candidate) => candidate.slug === id && candidate.availability === "existing" && candidate.retailPrice !== undefined && STANDALONE_ITEMS[candidate.slug]);
+      const product = WINTER_PRODUCTS.find((candidate) => candidate.slug === id && candidate.availability === "existing" && candidate.retailPrice !== undefined && (STANDALONE_ITEMS[candidate.slug] || candidate.purchaseVariants?.length));
       if (!product) return null;
-      normalized.push({ kind: "product", product, productSlug: id, quantity });
+      if (!product.purchaseVariants?.length && variantId) return null;
+      const selectedVariantId = variantId || product.purchaseVariants?.[0]?.id;
+      if (product.purchaseVariants?.length && (!selectedVariantId || !product.purchaseVariants.some((variant) => variant.id === selectedVariantId))) return null;
+      normalized.push({ kind: "product", product, productSlug: id, ...(selectedVariantId ? { variantId: selectedVariantId } : {}), quantity });
     }
   }
   return normalized;
@@ -123,7 +128,11 @@ export function cjOrderItems(items: KitOrderLine[]): CjOrderLine[] {
 export function storeOrderItems(items: StoreOrderLine[]): CjOrderLine[] {
   const quantities = new Map<string, number>();
   for (const item of items) {
-    const sourceLines = item.kind === "kit" ? KIT_ITEMS[item.tierId] : STANDALONE_ITEMS[item.productSlug];
+    const sourceLines = item.kind === "kit"
+      ? KIT_ITEMS[item.tierId]
+      : item.variantId
+        ? [{ vid: item.variantId, quantity: 1 }]
+        : STANDALONE_ITEMS[item.productSlug];
     for (const product of sourceLines ?? []) {
       quantities.set(product.vid, (quantities.get(product.vid) ?? 0) + product.quantity * item.quantity);
     }

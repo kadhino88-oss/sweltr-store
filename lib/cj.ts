@@ -207,7 +207,11 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   const result = await res.json() as { result?: boolean; data?: Record<string, unknown> };
   if (!result.result || !result.data || result.data.vid !== vid) throw new Error("Référence d’article indisponible.");
   const expectedProductPattern: Record<string, RegExp> = {
-    "42BD9CA6-6D95-4B26-8F20-A52375663923": /glove|mitten/i,
+    "1715565863660687360": /glove|mitten/i,
+    "1715565863715213312": /glove|mitten/i,
+    "1715565863551635456": /glove|mitten/i,
+    "1715565863769739264": /glove|mitten/i,
+    "1715565863606161408": /glove|mitten/i,
     "2410090540221610300": /scarf|neck.?warmer/i,
     "1573872746495488003": /sock/i,
   };

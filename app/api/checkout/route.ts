@@ -74,7 +74,10 @@ export async function POST(req: NextRequest) {
           currency: "chf",
           product_data: item.kind === "kit"
             ? { name: `SWELTR — ${item.tier.name}`, description: item.tier.items.join(", ") }
-            : { name: `SWELTR — ${item.product.name}`, description: item.product.short },
+          : {
+            name: `SWELTR — ${item.product.name}${item.variantId ? ` · ${item.product.purchaseVariants?.find((variant) => variant.id === item.variantId)?.label ?? ""}` : ""}`,
+            description: item.product.short,
+          },
           unit_amount: Math.round((item.kind === "kit" ? item.tier.price : item.product.retailPrice!) * 100),
         },
         quantity: item.quantity,
@@ -87,7 +90,7 @@ export async function POST(req: NextRequest) {
         fxUsdToChf: String(shippingQuote.exchangeRate),
         cartItems: JSON.stringify(items.map((item) => item.kind === "kit"
           ? { tierId: item.tierId, quantity: item.quantity }
-          : { productSlug: item.productSlug, quantity: item.quantity })),
+          : { productSlug: item.productSlug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity })),
       },
       integration_identifier: `sweltr-nextjs-${Array.from(randomBytes(8), (byte) => String.fromCharCode(97 + byte % 26)).join("")}`,
       shipping_address_collection: { allowed_countries: [countryCode as typeof SHIPPING_COUNTRIES[number]] },

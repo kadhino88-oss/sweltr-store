@@ -16,16 +16,16 @@ export type Tier = {
 
 // Visuels de la collection hiver SWELTR.
 export const PRODUCT_IMAGES = {
-  heatedGloves: "/images/catalog/product-038fa3284733.jpg",
+  winterGloves: "/images/catalog/winter-gloves-colors.webp",
   heatedScarf: "/images/catalog/product-8a5d97402aa6.jpg",
   thermalSocks: "/images/catalog/product-01829a433b99.jpg",
 };
 
-// Galerie des gants chauffants.
-export const HEATED_GLOVES_GALLERY = [
-  "/images/catalog/product-c5e22899ade2.jpg",
-  "/images/catalog/product-fb0b401e07d0.jpg",
-  "/images/catalog/product-038fa3284733.jpg",
+// Galerie des gants thermiques d’hiver.
+export const WINTER_GLOVES_GALLERY = [
+  "/images/catalog/winter-gloves-colors.webp",
+  "/images/catalog/winter-gloves-pair.webp",
+  "/images/catalog/winter-gloves-worn.webp",
 ];
 
 // Galerie de l’écharpe chauffante.
@@ -52,55 +52,55 @@ export const TIERS: Tier[] = [
     id: "solo",
     slug: "solo-chaleur-mains",
     name: "Solo Chaleur Mains",
-    tagline: "1x Gants chauffants",
+    tagline: "1 paire de gants thermiques · coloris beige",
     price: 36.99,
-    items: ["1× Gants chauffants SWELTR"],
-    images: HEATED_GLOVES_GALLERY,
-    imageLabels: ["Gants chauffants", "Gants chauffants", "Gants chauffants"],
-    cardImages: [PRODUCT_IMAGES.heatedGloves],
+    items: ["1× Gants thermiques d’hiver SWELTR · beige"],
+    images: WINTER_GLOVES_GALLERY,
+    imageLabels: ["Gants thermiques d’hiver", "Gants thermiques d’hiver", "Gants thermiques d’hiver"],
+    cardImages: [PRODUCT_IMAGES.winterGloves],
     description:
-      "Tu veux équiper tes mains sans ajouter d’autres articles ? Le Solo réunit une paire de gants chauffants dans une offre simple à comparer. Les consignes et caractéristiques précises sont celles du modèle fourni.",
+      "Tu veux un accessoire d’hiver centré sur les mains ? Le Solo comprend une paire de gants thermiques en coloris beige, à taille unique. Le contenu et le prix complet sont visibles avant l’ajout au panier.",
   },
   {
     id: "duo",
     slug: "duo-chaleur-totale",
     name: "Duo Chaleur Totale",
-    tagline: "Gants chauffants + Écharpe chauffante",
+    tagline: "Gants thermiques beige + écharpe chauffante USB",
     price: 52.99,
-    items: ["1× Gants chauffants SWELTR", "1× Écharpe chauffante USB"],
-    images: [...HEATED_GLOVES_GALLERY.slice(0, 3), ...HEATED_SCARF_GALLERY.slice(0, 3)],
+    items: ["1× Gants thermiques d’hiver SWELTR · beige", "1× Écharpe chauffante USB"],
+    images: [...WINTER_GLOVES_GALLERY, ...HEATED_SCARF_GALLERY.slice(0, 3)],
     imageLabels: [
-      "Gants chauffants", "Gants chauffants", "Gants chauffants",
+      "Gants thermiques d’hiver", "Gants thermiques d’hiver", "Gants thermiques d’hiver",
       "Écharpe chauffante USB", "Écharpe chauffante USB", "Écharpe chauffante USB",
     ],
-    cardImages: [PRODUCT_IMAGES.heatedGloves, PRODUCT_IMAGES.heatedScarf],
+    cardImages: [PRODUCT_IMAGES.winterGloves, PRODUCT_IMAGES.heatedScarf],
     description:
-      "Choisis le Duo si tu souhaites réunir un accessoire pour les mains et un autre pour le cou. Le kit comprend les gants chauffants et une écharpe chauffante USB ; son tarif complet est affiché avant la commande.",
+      "Choisis le Duo pour réunir une paire de gants thermiques d’hiver beige et une écharpe chauffante USB. Le contenu et le prix total du kit sont affichés avant l’ajout au panier.",
   },
   {
     id: "trio",
     slug: "kit-grand-froid",
     name: "Kit Grand Froid",
-    tagline: "Gants chauffants + Écharpe chauffante + Chaussettes thermiques",
+    tagline: "Gants thermiques beige + écharpe chauffante USB + chaussettes thermiques",
     price: 62.99,
     items: [
-      "1× Gants chauffants SWELTR",
+      "1× Gants thermiques d’hiver SWELTR · beige",
       "1× Écharpe chauffante USB",
       "1× Chaussettes thermiques",
     ],
     images: [
-      ...HEATED_GLOVES_GALLERY.slice(0, 2),
+      ...WINTER_GLOVES_GALLERY.slice(0, 2),
       ...HEATED_SCARF_GALLERY.slice(0, 2),
       ...THERMAL_SOCKS_GALLERY.slice(0, 2),
     ],
     imageLabels: [
-      "Gants chauffants", "Gants chauffants",
+      "Gants thermiques d’hiver", "Gants thermiques d’hiver",
       "Écharpe chauffante USB", "Écharpe chauffante USB",
       "Chaussettes thermiques", "Chaussettes thermiques",
     ],
-    cardImages: [PRODUCT_IMAGES.heatedGloves, PRODUCT_IMAGES.heatedScarf, PRODUCT_IMAGES.thermalSocks],
+    cardImages: [PRODUCT_IMAGES.winterGloves, PRODUCT_IMAGES.heatedScarf, PRODUCT_IMAGES.thermalSocks],
     description:
-      "Pour une composition d’hiver plus complète, ce kit rassemble des gants chauffants, une écharpe chauffante USB et des chaussettes thermiques. Chaque article est listé pour savoir exactement ce qui est inclus.",
+      "Pour une composition d’hiver plus complète, ce kit réunit une paire de gants thermiques beige, une écharpe chauffante USB et des chaussettes thermiques. Chaque article et le prix complet sont indiqués.",
   },
 ];
 
@@ -115,7 +115,7 @@ export const FAQS = [
   },
   {
     q: "Quel kit choisir ?",
-    a: "Le Solo comprend les gants chauffants, le Duo ajoute l’écharpe chauffante USB, et le Kit Grand Froid réunit aussi des chaussettes thermiques. Compare le contenu indiqué et choisis selon les accessoires dont tu as besoin.",
+    a: "Le Solo comprend des gants thermiques beige. Le Duo ajoute une écharpe chauffante USB, et le Kit Grand Froid réunit aussi des chaussettes thermiques. Compare le contenu indiqué et choisis selon les accessoires dont tu as besoin.",
   },
   {
     q: "Et si ça ne me réchauffe pas assez ?",
@@ -133,18 +133,18 @@ export function heatCopy(t: number) {
   if (t > 0)
     return {
       label: "FRAIS",
-      desc: "C'est le moment où des gants chauffants commencent à se justifier.",
+      desc: "C'est le moment de choisir une paire de gants d’hiver adaptée à tes sorties.",
       color: "#FFD23F",
     };
   if (t > -8)
     return {
       label: "FROID",
-      desc: "Zone SWELTR par excellence. Tes mains vont morfler sans eux.",
+      desc: "Les journées froides rendent une bonne paire de gants particulièrement utile.",
       color: "#FF7A3C",
     };
   return {
     label: "GLACIAL",
-    desc: "Alerte grand froid. C'est exactement le jour où tu regretteras de ne pas avoir commandé plus tôt.",
+    desc: "En période de grand froid, pense à couvrir tes mains lors des sorties.",
     color: "#FF2E63",
   };
 }
