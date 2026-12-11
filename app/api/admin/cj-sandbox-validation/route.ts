@@ -1,0 +1,100 @@
+import { randomUUID, timingSafeEqual } from "node:crypto";
+import { NextRequest, NextResponse } from "next/server";
+import {
+  createCjOrder,
+  getEligibleShippingOptions,
+  getVariantCostAndStock,
+  findCjOrderByOrderNumber,
+  isCjOrderPaid,
+  payCjOrder,
+  prepareCjOrderForPayment,
+} from "@/lib/cj";
+
+export const runtime = "nodejs";
+
+function response(body: Record<string, unknown>, status = 200) {
+  return NextResponse.json(body, {
+    status,
+    headers: { "Cache-Control": "no-store, max-age=0" },
+  });
+}
+
+function hasValidDiagnosticToken(req: NextRequest) {
+  const expected = process.env.CJ_DIAGNOSTIC_TOKEN || "";
+  const expiresAt = Number(process.env.CJ_DIAGNOSTIC_TOKEN_EXPIRES_AT);
+  const supplied = req.headers.get("x-admin-secret") || "";
+  if (!expected || !Number.isFinite(expiresAt) || Date.now() >= expiresAt) return false;
+
+  const expectedBuffer = Buffer.from(expected);
+  const suppliedBuffer = Buffer.from(supplied);
+  return expectedBuffer.length === suppliedBuffer.length
+    && timingSafeEqual(expectedBuffer, suppliedBuffer);
+}
+
+export async function POST(req: NextRequest) {
+  if (!hasValidDiagnosticToken(req)) return response({ error: "Non autorisé." }, 401);
+  if (!process.env.CJ_API_KEY) return response({ error: "Configuration CJ absente." }, 503);
+
+  const variantId = "1715565863660687360";
+  const products = [{ vid: variantId, quantity: 1 }];
+
+  try {
+    const [variant, shippingOptions] = await Promise.all([
+      getVariantCostAndStock(variantId),
+      getEligibleShippingOptions("FR", products),
+    ]);
+    if (variant.availableQuantity < 1) {
+      return response({ error: "La variante choisie n'a pas de stock sandbox vérifiable." }, 409);
+    }
+    const shipping = shippingOptions[0];
+    if (!shipping) return response({ error: "Aucun transport éligible disponible pour la validation." }, 409);
+
+    const orderNumber = `SWELTR-SANDBOX-${Date.now()}-${randomUUID().slice(0, 8)}`;
+    const order = await createCjOrder({
+      orderNumber,
+      shippingCustomerName: "SWELTR Sandbox",
+      shippingCountryCode: "FR",
+      shippingProvince: "Ile-de-France",
+      shippingCity: "Paris",
+      shippingAddress: "1 Rue de Test",
+      shippingAddress2: "",
+      shippingZip: "75001",
+      shippingPhone: "+33612345678",
+      email: "sandbox@example.com",
+    }, products, shipping.logisticName, { isSandbox: true });
+
+    const prepared = await prepareCjOrderForPayment(order.orderId, order.shipmentOrderId);
+    await payCjOrder(prepared.shipmentOrderId, prepared.payId, { isSandbox: true });
+
+    const paidOrder = await findCjOrderByOrderNumber(orderNumber);
+    if (!paidOrder || !isCjOrderPaid(paidOrder.orderStatus)) {
+      return response({
+        result: "pending_confirmation",
+        orderNumber,
+        orderId: order.orderId,
+        orderStatus: paidOrder?.orderStatus || "unknown",
+        realCharge: false,
+        realFulfillment: false,
+      }, 502);
+    }
+
+    return response({
+      result: "sandbox_validation_passed",
+      orderNumber,
+      orderId: order.orderId,
+      shipmentOrderId: prepared.shipmentOrderId,
+      variantId,
+      availableQuantity: variant.availableQuantity,
+      logisticName: shipping.logisticName,
+      deliveryWindowDays: `${shipping.minDays}-${shipping.maxDays}`,
+      simulatedPayableUsd: prepared.payableAmountUsd,
+      orderStatus: paidOrder.orderStatus,
+      realCharge: false,
+      realFulfillment: false,
+    });
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Erreur CJ sandbox inconnue.";
+    console.error("Validation sandbox CJ SWELTR échouée :", message);
+    return response({ result: "sandbox_validation_failed", error: message }, 502);
+  }
+}

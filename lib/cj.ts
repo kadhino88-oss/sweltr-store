@@ -538,17 +538,24 @@ export async function payCjOrder(shipmentOrderId: string, payId?: string, option
 
   const token = await getAccessToken();
 
-  const res = await fetch(`${CJ_API_BASE_URL}/shopping/pay/payBalanceV2`, {
+  const sandboxSimulation = options.isSandbox === true;
+  const endpoint = sandboxSimulation
+    ? "shopping/sandbox/simulatePay"
+    : "shopping/pay/payBalanceV2";
+  const res = await fetch(`${CJ_API_BASE_URL}/${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       "CJ-Access-Token": token,
     },
-    body: JSON.stringify({ shipmentOrderId, ...(payId ? { payId } : {}) }),
+    body: JSON.stringify(sandboxSimulation
+      ? { shipmentOrderId }
+      : { shipmentOrderId, ...(payId ? { payId } : {}) }),
+    cache: "no-store",
   });
 
   if (!res.ok) {
-    throw new Error(`Échec HTTP de paiement CJ (HTTP ${res.status}).`);
+    throw new Error(`Échec HTTP ${sandboxSimulation ? "de simulation du paiement CJ" : "de paiement CJ"} (HTTP ${res.status}).`);
   }
 
   let data: { result?: boolean; message?: string; data?: unknown };
@@ -559,7 +566,7 @@ export async function payCjOrder(shipmentOrderId: string, payId?: string, option
   }
 
   if (!data.result) {
-    throw new CjPaymentRejectedError(`Échec de paiement CJ : ${data.message || "réponse invalide"}`);
+    throw new CjPaymentRejectedError(`${sandboxSimulation ? "Échec de simulation du paiement CJ" : "Échec de paiement CJ"} : ${data.message || "réponse invalide"}`);
   }
   return data.data;
 }

@@ -72,6 +72,7 @@ test("CJ marks sandbox orders explicitly and blocks real payment until validated
   const cj = read("lib/cj.ts");
   assert.match(cj, /options\.isSandbox \? \{ isSandbox: 1 \} : \{\}/);
   assert.match(cj, /!options\.isSandbox && process\.env\.CJ_PAYMENT_FLOW_VALIDATED !== "true"/);
+  assert.match(cj, /shopping\/sandbox\/simulatePay/);
   assert.match(cj, /shopping\/pay\/payBalanceV2/);
 });
 
@@ -84,6 +85,17 @@ test("CJ wallet quote diagnostics are authenticated and cannot place orders", ()
   assert.match(route, /request\.countryCode !== "FR"/);
   assert.match(route, /getStoreShippingDiagnostics/);
   assert.doesNotMatch(route, /createCjOrder|payCjOrder|getStripeClient|checkout\.sessions\.create/);
+});
+
+test("CJ sandbox validation is time-limited, authenticated, and uses simulated payment only", () => {
+  const route = read("app/api/admin/cj-sandbox-validation/route.ts");
+  const cj = read("lib/cj.ts");
+  assert.match(route, /CJ_DIAGNOSTIC_TOKEN_EXPIRES_AT/);
+  assert.match(route, /timingSafeEqual/);
+  assert.match(route, /isSandbox: true/);
+  assert.match(route, /payCjOrder\(prepared\.shipmentOrderId, prepared\.payId, \{ isSandbox: true \}\)/);
+  assert.match(cj, /shopping\/sandbox\/simulatePay/);
+  assert.doesNotMatch(route, /paymentIntents\.capture|checkout\.sessions\.create/);
 });
 
 test("parallel CJ checks share one token request and retry transient auth throttling", () => {
