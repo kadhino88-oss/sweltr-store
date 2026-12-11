@@ -94,6 +94,8 @@ test("CJ sandbox validation is time-limited, authenticated, and uses simulated p
   assert.match(route, /timingSafeEqual/);
   assert.match(route, /isSandbox: true/);
   assert.match(route, /payCjOrder\(prepared\.shipmentOrderId, prepared\.payId, \{ isSandbox: true \}\)/);
+  assert.match(route, /const countryCode = "US"/);
+  assert.match(route, /shippingCountryCode: countryCode/);
   assert.match(cj, /shopping\/sandbox\/simulatePay/);
   assert.doesNotMatch(route, /paymentIntents\.capture|checkout\.sessions\.create/);
 });

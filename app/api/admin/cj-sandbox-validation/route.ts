@@ -36,13 +36,12 @@ export async function POST(req: NextRequest) {
   if (!process.env.CJ_API_KEY) return response({ error: "Configuration CJ absente." }, 503);
 
   const variantId = "1715565863660687360";
+  const countryCode = "US";
   const products = [{ vid: variantId, quantity: 1 }];
 
   try {
-    const [variant, shippingOptions] = await Promise.all([
-      getVariantCostAndStock(variantId),
-      getEligibleShippingOptions("FR", products),
-    ]);
+    const variant = await getVariantCostAndStock(variantId);
+    const shippingOptions = await getEligibleShippingOptions(countryCode, products);
     if (variant.availableQuantity < 1) {
       return response({ error: "La variante choisie n'a pas de stock sandbox vérifiable." }, 409);
     }
@@ -53,13 +52,13 @@ export async function POST(req: NextRequest) {
     const order = await createCjOrder({
       orderNumber,
       shippingCustomerName: "SWELTR Sandbox",
-      shippingCountryCode: "FR",
-      shippingProvince: "Ile-de-France",
-      shippingCity: "Paris",
-      shippingAddress: "1 Rue de Test",
+      shippingCountryCode: countryCode,
+      shippingProvince: "New York",
+      shippingCity: "New York",
+      shippingAddress: "1 Example Street",
       shippingAddress2: "",
-      shippingZip: "75001",
-      shippingPhone: "+33612345678",
+      shippingZip: "10001",
+      shippingPhone: "+12125550123",
       email: "sandbox@example.com",
     }, products, shipping.logisticName, { isSandbox: true });
 

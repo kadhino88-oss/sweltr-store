@@ -396,11 +396,8 @@ export async function createCjOrder(
 ) {
   const token = await getAccessToken();
   const selectedLogisticName = await getCheapestAvailableLogistics(shipping.shippingCountryCode, products, logisticName);
-  const shippingCountry = shipping.shippingCountryCode === "FR"
-    ? "France"
-    : shipping.shippingCountryCode === "CH"
-      ? "Switzerland"
-      : shipping.shippingCountryCode;
+  const shippingCountry = new Intl.DisplayNames(["en"], { type: "region" }).of(shipping.shippingCountryCode)
+    || shipping.shippingCountryCode;
 
   const res = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/createOrderV2`, {
     method: "POST",
