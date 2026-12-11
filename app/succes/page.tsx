@@ -1,5 +1,6 @@
 import SuccessPageClient from "@/components/SuccessPageClient";
 import { findCjOrderByOrderNumber, getCjOrderNumber, isCjOrderPaid } from "@/lib/cj";
+import { getCjTrackingStatusLabel, getSafeTrackingUrl } from "@/lib/cj-webhook";
 import { getStripeClient, getStripeErrorDetails } from "@/lib/stripe";
 
 export const metadata = {
@@ -43,36 +44,52 @@ export default async function SuccesPage({ searchParams }: SuccessPageProps) {
     }
 
     let tracking: { number: string; url: string; carrier?: string; status?: string } | undefined;
+    const savedTrackingNumber = session.metadata?.cjTrackingNumber;
+    if (savedTrackingNumber) {
+      tracking = {
+        number: savedTrackingNumber,
+        url: getSafeTrackingUrl(session.metadata?.cjTrackingUrl, savedTrackingNumber),
+        ...(session.metadata?.cjTrackingCarrier ? { carrier: session.metadata.cjTrackingCarrier } : {}),
+        ...(session.metadata?.cjTrackingStatusLabel
+          ? { status: session.metadata.cjTrackingStatusLabel }
+          : session.metadata?.cjOrderStatusLabel
+            ? { status: session.metadata.cjOrderStatusLabel }
+            : {}),
+      };
+    }
+    const savedProviderPaid = Boolean(session.metadata?.cjOrderStatus && isCjOrderPaid(session.metadata.cjOrderStatus));
     try {
       const order = await findCjOrderByOrderNumber(getCjOrderNumber(session.id));
       if (!order || !isCjOrderPaid(order.orderStatus)) {
-        return <SuccessPageClient status="pending" sessionId={sessionId} />;
+        if (!savedProviderPaid && !tracking) {
+          return <SuccessPageClient status="pending" sessionId={sessionId} />;
+        }
       }
       if (order?.trackingNumber) {
-        const candidateUrl = order.trackingUrl;
-        let url = "https://www.17track.net/fr?nums=" + encodeURIComponent(order.trackingNumber);
-        if (candidateUrl) {
-          try {
-            const parsed = new URL(candidateUrl);
-            if (parsed.protocol === "https:") url = parsed.toString();
-          } catch {
-            // Use the universal tracking portal if CJ does not return a valid HTTPS URL.
-          }
-        }
         tracking = {
           number: order.trackingNumber,
-          url,
+          url: getSafeTrackingUrl(order.trackingUrl, order.trackingNumber),
           ...(order.logisticName ? { carrier: order.logisticName } : {}),
-          ...(order.orderStatus ? { status: order.orderStatus } : {}),
+          ...(getCjTrackingStatusLabel(order.trackingStatus) || getCjTrackingStatusLabel(order.orderStatus)
+            ? { status: getCjTrackingStatusLabel(order.trackingStatus) || getCjTrackingStatusLabel(order.orderStatus) }
+            : {}),
         };
       }
     } catch (error: unknown) {
-      // Do not show a final confirmation until the supplier-paid order is verified.
       console.error("Consultation du suivi CJ indisponible :", getStripeErrorDetails(error));
-      return <SuccessPageClient status="pending" sessionId={sessionId} />;
+      if (!savedProviderPaid && !tracking) {
+        return <SuccessPageClient status="pending" sessionId={sessionId} />;
+      }
     }
 
-    return <SuccessPageClient status="confirmed" tracking={tracking} sessionId={!tracking ? sessionId : undefined} />;
+    return (
+      <SuccessPageClient
+        status="confirmed"
+        tracking={tracking}
+        sessionId={sessionId}
+        deliveryIssue={session.metadata?.cjDeliveryIssue || undefined}
+      />
+    );
   } catch (error: unknown) {
     console.error("Vérification de la session de paiement impossible :", getStripeErrorDetails(error));
     return <SuccessPageClient status="unverified" />;

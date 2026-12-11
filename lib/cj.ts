@@ -11,14 +11,17 @@
  * pas activés. Une fois prêt, le webhook paie la commande CJ avec le solde SWELTR.
  */
 
-import { createHash } from "node:crypto";
-
 export const CJ_API_BASE_URL = "https://developers.cjdropshipping.com/api2.0/v1";
 
-// Stable mapping from a paid Stripe session to the partner order number.
+// Keep the Stripe session id in CJ's store-order reference so that signed CJ
+// order/logistics callbacks can be mapped back to the customer's Stripe session.
 export function getCjOrderNumber(stripeSessionId: string) {
-  const digest = createHash("sha256").update(stripeSessionId).digest("hex").slice(0, 40);
-  return `SWELTR-${digest}`;
+  return `SWELTR-${stripeSessionId}`;
+}
+
+export function getStripeSessionIdFromCjOrderNumber(orderNumber: string) {
+  const match = /^SWELTR-(cs_(?:live|test)_[A-Za-z0-9_]+)$/.exec(orderNumber.trim());
+  return match?.[1] ?? null;
 }
 
 let cachedToken: { accessToken: string; expiresAt: number } | null = null;
@@ -47,6 +50,7 @@ type CjAccessTokenResponse = {
   result: boolean;
   message: string;
   data: {
+    openId?: string | number;
     accessToken: string;
     accessTokenExpiryDate: string;
   };
@@ -103,7 +107,7 @@ export async function getCjAccessToken({
     break;
   }
 
-  if (!data?.result || !data.data?.accessToken || !data.data?.accessTokenExpiryDate) {
+  if (!data?.result || !data.data?.accessToken || !data.data?.accessTokenExpiryDate || data.data.openId == null) {
     throw new Error(
       authenticationErrorPrefix ? `${authenticationErrorPrefix}${data?.message || "réponse CJ invalide"}` : data?.message || "Réponse CJ invalide."
     );
@@ -305,6 +309,7 @@ export async function findCjOrderByOrderNumber(
   shipmentOrderId?: string;
   trackingNumber?: string;
   trackingUrl?: string;
+  trackingStatus?: number;
   logisticName?: string;
   orderStatus?: string;
 } | null> {
@@ -373,12 +378,14 @@ export async function findCjOrderByOrderNumber(
   const trackingUrl = typeof existing.trackingUrl === "string" && existing.trackingUrl ? existing.trackingUrl : undefined;
   const logisticName = typeof existing.logisticName === "string" && existing.logisticName ? existing.logisticName : undefined;
   const orderStatus = typeof existing.orderStatus === "string" && existing.orderStatus ? existing.orderStatus : undefined;
+  const trackingStatus = Number(existing.trackingStatus);
 
   return {
     orderId,
     ...(shipmentOrderId ? { shipmentOrderId } : {}),
     ...(trackingNumber ? { trackingNumber } : {}),
     ...(trackingUrl ? { trackingUrl } : {}),
+    ...(Number.isInteger(trackingStatus) && trackingStatus >= 0 ? { trackingStatus } : {}),
     ...(logisticName ? { logisticName } : {}),
     ...(orderStatus ? { orderStatus } : {}),
     ...(typeof existing.orderCode === "string" ? { orderCode: existing.orderCode } : {}),

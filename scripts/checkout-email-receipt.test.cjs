@@ -18,12 +18,13 @@ test("checkout collects a valid receipt email and attaches it to Stripe Checkout
   assert.match(checkout, /receipt_email: customerEmail/);
 });
 
-test("CJ receives the checkout email and its order status is polled for tracking", () => {
+test("CJ receives the checkout email and the customer can keep refreshing shipment status", () => {
   const webhook = read("app/api/webhooks/stripe/route.ts");
   const success = read("app/succes/page.tsx");
   const client = read("components/SuccessPageClient.tsx");
   assert.equal((webhook.match(/session\.customer_details\?\.email \|\| session\.customer_email/g) || []).length, 2);
-  assert.match(success, /sessionId=\{!tracking \? sessionId : undefined\}/);
-  assert.match(client, /status === "confirmed" && !tracking/);
-  assert.match(client, /waitForPayment \? 3000 : 30000/);
+  assert.match(success, /sessionId=\{sessionId\}/);
+  assert.match(client, /status === "confirmed"/);
+  assert.match(client, /waitForPayment \? 3000 : 60000/);
+  assert.match(client, /24 \* 60/);
 });

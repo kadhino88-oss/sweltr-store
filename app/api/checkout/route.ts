@@ -4,6 +4,7 @@ import { normalizeStoreOrder } from "@/lib/kit-order";
 import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
+import { getCjOrderNumber } from "@/lib/cj";
 import { randomBytes } from "node:crypto";
 
 export async function POST(req: NextRequest) {
@@ -128,6 +129,15 @@ export async function POST(req: NextRequest) {
       console.error("Stripe Checkout n'a retourné aucune URL de paiement.");
       return NextResponse.json({ error: "Impossible d’ouvrir la page de paiement. Réessaie plus tard." }, { status: 502 });
     }
+    // CJ callbacks include our shop order number. Persist the same reference on
+    // the Stripe session before returning Checkout so future shipping updates
+    // can be linked to this order without exposing customer data in the URL.
+    await stripe.checkout.sessions.update(session.id, {
+      metadata: {
+        ...session.metadata,
+        cjOrderNumber: getCjOrderNumber(session.id),
+      },
+    });
     return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: unknown) {
     console.error("Erreur Stripe Checkout:", getStripeErrorDetails(err));

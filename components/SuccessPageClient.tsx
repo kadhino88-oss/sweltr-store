@@ -12,6 +12,7 @@ type SuccessPageClientProps = {
   status: "confirmed" | "pending" | "cancelled" | "unverified";
   sessionId?: string;
   tracking?: { number: string; url: string; carrier?: string; status?: string };
+  deliveryIssue?: string;
 };
 
 const statusCopy = {
@@ -45,19 +46,22 @@ const statusCopy = {
   },
 };
 
-export default function SuccessPageClient({ status, tracking, sessionId }: SuccessPageClientProps) {
+export default function SuccessPageClient({ status, tracking, sessionId, deliveryIssue }: SuccessPageClientProps) {
   const router = useRouter();
   useEffect(() => {
-    if (!sessionId || (status !== "pending" && !(status === "confirmed" && !tracking))) return;
+    if (!sessionId || (status !== "pending" && status !== "confirmed") || tracking?.status === "Livré") return;
     const waitForPayment = status === "pending";
     let attempts = 0;
     const interval = window.setInterval(() => {
       attempts += 1;
       router.refresh();
-      if (attempts >= (waitForPayment ? 15 : 20)) window.clearInterval(interval);
-    }, waitForPayment ? 3000 : 30000);
+      if (waitForPayment && attempts >= 15) window.clearInterval(interval);
+      if (status === "confirmed" && (tracking?.status === "Livré" || attempts >= 24 * 60)) {
+        window.clearInterval(interval);
+      }
+    }, waitForPayment ? 3000 : 60000);
     return () => window.clearInterval(interval);
-  }, [router, sessionId, status, tracking]);
+  }, [router, sessionId, status, tracking?.status]);
 
   const copy = statusCopy[status];
   const StatusIcon = copy.Icon;
@@ -95,6 +99,7 @@ export default function SuccessPageClient({ status, tracking, sessionId }: Succe
               <>
                 <p className="mb-2 text-xs font-bold uppercase tracking-widest text-gold-deep">Suivi de livraison</p>
                 <h2 className="font-display text-lg font-semibold text-ink">Ton colis est suivi</h2>
+                {tracking.status && <p className="mt-2 text-sm font-semibold text-ink">Étape actuelle : {tracking.status}</p>}
                 {tracking.carrier && <p className="mt-1 text-sm text-soft">Transporteur : {tracking.carrier}</p>}
                 <p className="mt-2 break-all text-sm text-ink">Numéro : {tracking.number}</p>
                 <a href={tracking.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex rounded-full bg-gold-strong px-5 py-3 text-sm font-semibold text-ink">
@@ -105,8 +110,13 @@ export default function SuccessPageClient({ status, tracking, sessionId }: Succe
               <>
                 <p className="mb-2 text-xs font-bold uppercase tracking-widest text-gold-deep">Prochaine étape</p>
                 <h2 className="font-display text-lg font-semibold text-ink">Préparation de ta commande</h2>
-                <p className="mt-2 text-sm text-soft">Cette page actualise automatiquement le suivi pendant 10 minutes. Le lien de suivi apparaîtra dès que le transporteur l’aura créé.</p>
+                <p className="mt-2 text-sm text-soft">Cette page actualise automatiquement la préparation et le suivi pendant 24 heures. Le lien apparaîtra dès que le transporteur l’aura créé.</p>
               </>
+            )}
+            {deliveryIssue && (
+              <p className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                Le transporteur signale un incident : {deliveryIssue}. Notre équipe peut t’aider depuis la page Contact.
+              </p>
             )}
           </div>
         )}
