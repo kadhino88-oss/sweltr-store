@@ -103,4 +103,8 @@ test("parallel CJ checks share one token request and retry transient auth thrott
   assert.match(cj, /let pendingToken: Promise<string> \| null = null/);
   assert.match(cj, /if \(!pendingToken\)/);
   assert.match(cj, /res\.status === 429 && !pointsExhausted && attempt < 2/);
+  assert.match(cj, /let cjRequestQueue: Promise<void> = Promise\.resolve\(\)/);
+  assert.match(cj, /500 - \(Date\.now\(\) - lastCjRequestAt\)/);
+  assert.equal((cj.match(/await fetch\(/g) || []).length, 1, "only the paced queue should call the raw fetch API");
+  assert.match(cj, /return await fetch\(input, init\)/);
 });

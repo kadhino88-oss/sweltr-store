@@ -23,6 +23,25 @@ export function getCjOrderNumber(stripeSessionId: string) {
 
 let cachedToken: { accessToken: string; expiresAt: number } | null = null;
 let pendingToken: Promise<string> | null = null;
+let cjRequestQueue: Promise<void> = Promise.resolve();
+let lastCjRequestAt = 0;
+
+/** Keep concurrent checkout/webhook calls below CJ's per-account request rate. */
+async function fetchCj(input: string | URL | Request, init?: RequestInit): Promise<Response> {
+  let release!: () => void;
+  const previous = cjRequestQueue;
+  cjRequestQueue = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+
+  try {
+    const delay = Math.max(0, 500 - (Date.now() - lastCjRequestAt));
+    if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    lastCjRequestAt = Date.now();
+    return await fetch(input, init);
+  } finally {
+    release();
+  }
+}
 
 type CjAccessTokenResponse = {
   result: boolean;
@@ -47,7 +66,7 @@ export async function getCjAccessToken({
 
   let data: CjAccessTokenResponse | undefined;
   for (let attempt = 0; attempt < 3; attempt += 1) {
-    const res = await fetch(`${CJ_API_BASE_URL}/authentication/getAccessToken`, {
+    const res = await fetchCj(`${CJ_API_BASE_URL}/authentication/getAccessToken`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ apiKey }),
@@ -173,7 +192,7 @@ export async function getEligibleShippingOptions(
   products: CjLineItem[],
 ): Promise<EligibleCjFreight[]> {
   const token = await getAccessToken();
-  const res = await fetch(CJ_API_BASE_URL + "/logistic/freightCalculate", {
+  const res = await fetchCj(CJ_API_BASE_URL + "/logistic/freightCalculate", {
     method: "POST",
     headers: { "Content-Type": "application/json", "CJ-Access-Token": token },
     body: JSON.stringify({
@@ -202,7 +221,7 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   const url = new URL(CJ_API_BASE_URL + "/product/variant/queryByVid");
   url.searchParams.set("vid", vid);
   url.searchParams.set("features", "enable_inventory");
-  const res = await fetch(url, { headers: { "CJ-Access-Token": token }, cache: "no-store" });
+  const res = await fetchCj(url, { headers: { "CJ-Access-Token": token }, cache: "no-store" });
   if (!res.ok) throw new Error("Impossible de vérifier la disponibilité d’un article.");
   const result = await res.json() as { result?: boolean; data?: Record<string, unknown> };
   if (!result.result || !result.data || result.data.vid !== vid) throw new Error("Référence d’article indisponible.");
@@ -232,7 +251,7 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   if (!expectedName || !pid) throw new Error("Référence d’article non vérifiée.");
   const productUrl = new URL(CJ_API_BASE_URL + "/product/query");
   productUrl.searchParams.set("pid", pid);
-  const productResponse = await fetch(productUrl, { headers: { "CJ-Access-Token": token }, cache: "no-store" });
+  const productResponse = await fetchCj(productUrl, { headers: { "CJ-Access-Token": token }, cache: "no-store" });
   if (!productResponse.ok) throw new Error("Identité du produit temporairement indisponible.");
   const productResult = await productResponse.json() as { result?: boolean; data?: Record<string, unknown> };
   const productName = typeof productResult.data?.productNameEn === "string" ? productResult.data.productNameEn : "";
@@ -246,7 +265,7 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
 
 export async function getCjBalance(): Promise<number> {
   const token = await getAccessToken();
-  const res = await fetch(`${CJ_API_BASE_URL}/shopping/pay/getBalance`, {
+  const res = await fetchCj(`${CJ_API_BASE_URL}/shopping/pay/getBalance`, {
     headers: { "CJ-Access-Token": token },
     cache: "no-store",
   });
@@ -290,7 +309,7 @@ export async function findCjOrderByOrderNumber(
   orderStatus?: string;
 } | null> {
   const token = await getAccessToken();
-  const res = await fetch(`${CJ_API_BASE_URL}/shopping/order/getOrderDetailBatch`, {
+  const res = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/getOrderDetailBatch`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -383,7 +402,7 @@ export async function createCjOrder(
       ? "Switzerland"
       : shipping.shippingCountryCode;
 
-  const res = await fetch(`${CJ_API_BASE_URL}/shopping/order/createOrderV2`, {
+  const res = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/createOrderV2`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -445,7 +464,7 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
   // A retry can find an order already confirmed in CJ. Reuse its parent order
   // instead of adding/confirming it again; regenerate the payment quote below.
   if (!shipmentOrderId) {
-    const addRes = await fetch(`${CJ_API_BASE_URL}/shopping/order/addCart`, {
+    const addRes = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/addCart`, {
       method: "POST", headers, body: JSON.stringify({ cjOrderIdList: [orderId] }), cache: "no-store",
     });
     if (!addRes.ok) throw new Error(`Échec HTTP ajout au panier CJ (HTTP ${addRes.status}).`);
@@ -454,7 +473,7 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
       console.warn("Ajout au panier CJ non confirmé, tentative de confirmation : " + (addData.message || "réponse sans détail"));
     }
 
-    const confirmRes = await fetch(`${CJ_API_BASE_URL}/shopping/order/addCartConfirm`, {
+    const confirmRes = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/addCartConfirm`, {
       method: "POST", headers, body: JSON.stringify({ cjOrderIdList: [orderId] }), cache: "no-store",
     });
     if (!confirmRes.ok) throw new Error(`Échec HTTP confirmation CJ (HTTP ${confirmRes.status}).`);
@@ -484,7 +503,7 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
     throw new Error("CJ a confirmé la commande mais n’a retourné aucun shipmentOrderId. Paiement automatique bloqué.");
   }
 
-  const parentRes = await fetch(`${CJ_API_BASE_URL}/shopping/order/saveGenerateParentOrder`, {
+  const parentRes = await fetchCj(`${CJ_API_BASE_URL}/shopping/order/saveGenerateParentOrder`, {
     method: "POST", headers, body: JSON.stringify({ shipmentOrderId }), cache: "no-store",
   });
   if (!parentRes.ok) throw new Error(`Échec HTTP génération de commande parent CJ (HTTP ${parentRes.status}).`);
@@ -554,7 +573,7 @@ export async function payCjOrder(shipmentOrderId: string, payId?: string, option
   const endpoint = sandboxSimulation
     ? "shopping/sandbox/simulatePay"
     : "shopping/pay/payBalanceV2";
-  const res = await fetch(`${CJ_API_BASE_URL}/${endpoint}`, {
+  const res = await fetchCj(`${CJ_API_BASE_URL}/${endpoint}`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
