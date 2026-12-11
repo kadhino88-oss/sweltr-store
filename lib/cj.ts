@@ -481,17 +481,35 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
         interceptOrders?: unknown[]; unMatchOrderCodes?: unknown[]; unMatchProductCodes?: unknown[];
       };
     };
-    if (confirmData.result === false || confirmData.data?.submitSuccess === false || (!confirmData.result && !confirmData.success && confirmData.code !== 200)) {
+    if (confirmData.result === false || (!confirmData.result && !confirmData.success && confirmData.code !== 200)) {
       throw new Error("CJ n’a pas confirmé la commande : " + (confirmData.message || "confirmation en attente"));
     }
-    if (
-      confirmData.data?.interceptOrders?.length
-      || confirmData.data?.unMatchOrderCodes?.length
-      || confirmData.data?.unMatchProductCodes?.length
+    const confirmationBlocked = confirmData.data?.submitSuccess === false
       || confirmData.data?.result === 1
       || confirmData.data?.result === 2
-    ) {
-      throw new CjOrderPreparationRejectedError("CJ a signalé un article bloqué ou indisponible à la confirmation.");
+      || confirmData.data?.interceptOrders?.length
+      || confirmData.data?.unMatchOrderCodes?.length
+      || confirmData.data?.unMatchProductCodes?.length;
+    if (confirmationBlocked) {
+      const intercepts = (confirmData.data?.interceptOrders ?? []).flatMap((entry) => {
+        if (!entry || typeof entry !== "object") return [];
+        const reasons = (entry as { interceptReason?: unknown }).interceptReason;
+        return Array.isArray(reasons) ? reasons.flatMap((reason) => {
+          if (!reason || typeof reason !== "object") return [];
+          const detail = reason as { interceptReasonCode?: unknown; simpleTip?: unknown };
+          const code = typeof detail.interceptReasonCode === "number" ? String(detail.interceptReasonCode) : "?";
+          const tip = typeof detail.simpleTip === "string" ? detail.simpleTip : "motif fournisseur";
+          return [`${code}: ${tip}`];
+        }) : [];
+      });
+      const result = confirmData.data?.result;
+      const summary = [
+        `résultat ${typeof result === "number" ? result : "incomplet"}`,
+        `${confirmData.data?.unMatchOrderCodes?.length ?? 0} commande(s) bloquée(s)`,
+        `${confirmData.data?.unMatchProductCodes?.length ?? 0} ligne(s) de conditionnement indisponible(s)`,
+      ];
+      if (intercepts.length) summary.push(intercepts.slice(0, 4).join("; "));
+      throw new CjOrderPreparationRejectedError(`CJ a bloqué la confirmation : ${summary.join(" · ")}.`);
     }
 
     shipmentOrderId = confirmData.data?.shipmentOrderId || confirmData.data?.shipmentsId;

@@ -56,6 +56,9 @@ test("CJ blocks incomplete parent orders and checks the exact supplier amount be
   const webhook = read("app/api/webhooks/stripe/route.ts");
   assert.match(cj, /unMatchOrderCodes\?\.length/);
   assert.match(cj, /interceptOrders\?\.length/);
+  assert.match(cj, /data\?\.submitSuccess === false/);
+  assert.match(cj, /confirmationBlocked/);
+  assert.match(cj, /interceptReasonCode/);
   assert.match(cj, /CjOrderPreparationRejectedError/);
   assert.match(cj, /paymentInformation\?\.payableAmount/);
   assert.match(cj, /payableAmountUsd/);
