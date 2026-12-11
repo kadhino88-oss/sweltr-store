@@ -75,6 +75,17 @@ test("CJ marks sandbox orders explicitly and blocks real payment until validated
   assert.match(cj, /shopping\/pay\/payBalanceV2/);
 });
 
+test("CJ wallet quote diagnostics are authenticated and cannot place orders", () => {
+  const route = read("app/api/admin/cj-wallet-quote/route.ts");
+  assert.match(route, /x-admin-secret/);
+  assert.match(route, /ADMIN_SECRET/);
+  assert.match(route, /CJ_DIAGNOSTIC_TOKEN_EXPIRES_AT/);
+  assert.match(route, /request\.tierId !== "solo"/);
+  assert.match(route, /request\.countryCode !== "FR"/);
+  assert.match(route, /getStoreShippingDiagnostics/);
+  assert.doesNotMatch(route, /createCjOrder|payCjOrder|getStripeClient|checkout\.sessions\.create/);
+});
+
 test("parallel CJ checks share one token request and retry transient auth throttling", () => {
   const cj = read("lib/cj.ts");
   assert.match(cj, /let pendingToken: Promise<string> \| null = null/);

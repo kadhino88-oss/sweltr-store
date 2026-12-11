@@ -11,6 +11,14 @@ export type StoreShippingQuote = {
   productCostCents: number;
 };
 
+export type StoreShippingDiagnostics = StoreShippingQuote & {
+  supplierProductCostUsd: number;
+  supplierShippingCostUsd: number;
+  cjBalanceUsd: number;
+  requiredWalletUsd: number;
+  topUpNeededUsd: number;
+};
+
 async function usdToChfRate() {
   const response = await fetch("https://api.frankfurter.dev/v2/rates?base=USD&quotes=CHF", {
     cache: "no-store",
@@ -23,7 +31,7 @@ async function usdToChfRate() {
   return rate;
 }
 
-export async function createStoreShippingQuote(items: StoreOrderLine[], country: string, requestedLogisticName?: string): Promise<StoreShippingQuote> {
+export async function getStoreShippingDiagnostics(items: StoreOrderLine[], country: string, requestedLogisticName?: string): Promise<StoreShippingDiagnostics> {
   if (!/^[A-Z]{2}$/.test(country)) throw new Error("Choisis un pays de livraison valide.");
   const supplierItems = storeOrderItems(items);
   if (!supplierItems.length) throw new Error("Les articles du panier ne sont pas associés à une variante disponible.");
@@ -42,10 +50,7 @@ export async function createStoreShippingQuote(items: StoreOrderLine[], country:
   if (!shipping) throw new Error("Aucun transporteur n’est actuellement disponible pour cette destination.");
   const [exchangeRate, cjBalance] = await Promise.all([usdToChfRate(), getCjBalance()]);
   const productCostCents = Math.ceil(productCostUsd * exchangeRate * 100);
-  if (productCostCents >= storeOrderTotalCents(items)) throw new Error("Cette sélection ne peut pas être commandée pour le prix affiché. Contacte-nous pour une vérification.");
-  if (cjBalance < productCostUsd + shipping.costUsd) {
-    throw new Error("Cette commande ne peut pas être préparée pour le moment.");
-  }
+  const requiredWalletUsd = productCostUsd + shipping.costUsd;
 
   // 15% buffer for the daily reference rate and freight quote changing between checkout and fulfillment.
   const shippingAmountCents = Math.max(0, Math.ceil(shipping.costUsd * exchangeRate * 1.15 * 100));
@@ -57,5 +62,29 @@ export async function createStoreShippingQuote(items: StoreOrderLine[], country:
     shippingAmountCents,
     exchangeRate,
     productCostCents,
+    supplierProductCostUsd: productCostUsd,
+    supplierShippingCostUsd: shipping.costUsd,
+    cjBalanceUsd: cjBalance,
+    requiredWalletUsd,
+    topUpNeededUsd: Math.max(0, requiredWalletUsd - cjBalance),
+  };
+}
+
+export async function createStoreShippingQuote(items: StoreOrderLine[], country: string, requestedLogisticName?: string): Promise<StoreShippingQuote> {
+  const diagnostics = await getStoreShippingDiagnostics(items, country, requestedLogisticName);
+  if (diagnostics.productCostCents >= storeOrderTotalCents(items)) {
+    throw new Error("Cette sélection ne peut pas être commandée pour le prix affiché. Contacte-nous pour une vérification.");
+  }
+  if (diagnostics.topUpNeededUsd > 0) {
+    throw new Error("Cette commande ne peut pas être préparée pour le moment.");
+  }
+  return {
+    destinationCountry: diagnostics.destinationCountry,
+    logisticName: diagnostics.logisticName,
+    minDays: diagnostics.minDays,
+    maxDays: diagnostics.maxDays,
+    shippingAmountCents: diagnostics.shippingAmountCents,
+    exchangeRate: diagnostics.exchangeRate,
+    productCostCents: diagnostics.productCostCents,
   };
 }
