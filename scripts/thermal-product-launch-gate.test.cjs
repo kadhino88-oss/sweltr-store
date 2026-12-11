@@ -23,15 +23,18 @@ test("live checkout requires sales approval and validated automatic CJ payment",
   assert.match(read("app/api/webhooks/stripe/route.ts"), /isCjOrderPaid/);
 });
 
-test("unconfirmed thermal product never exposes supplier variants or an invented price", () => {
+test("legacy direct thermal checkout endpoint stays closed; curated products use the store cart", () => {
   const route = read("app/api/products/thermal-underwear/variants/route.ts");
   assert.match(route, /PRODUCT_NOT_LAUNCH_READY/);
   assert.match(route, /Bientôt disponible · prix à confirmer/);
   assert.match(route, /status: 503/);
   assert.doesNotMatch(route, /getCjAccessToken|supplierPrice|variantSellPrice/);
+  const products = read("lib/winter-products.ts");
+  assert.match(products, /slug: "sous-vetements-thermiques"[\s\S]*?availability: "existing"[\s\S]*?retailPrice: 39\.99[\s\S]*?purchaseVariants:/);
+  assert.match(read("lib/kit-order.ts"), /product\.purchaseVariants\.some\(\(variant\) => variant\.id === selectedVariantId\)/);
 });
 
-test("checkout blocks thermal-product requests before contacting Stripe", () => {
+test("the retired thermal-only checkout request is blocked before contacting Stripe", () => {
   const route = read("app/api/checkout/route.ts");
   const unavailable = route.indexOf('productType === "thermal-underwear"');
   const stripeClient = route.indexOf("const stripe = getStripeClient()");
@@ -50,4 +53,26 @@ test("planned product pages display the same unavailable status and hide buying 
 
 test("the example configuration keeps thermal product sales disabled", () => {
   assert.match(read(".env.local.example"), /THERMAL_PRODUCT_SALES_ENABLED=false/);
+});
+
+test("newly verified product variants are allowlisted for live stock and freight checks", () => {
+  const products = read("lib/winter-products.ts");
+  const cj = read("lib/cj.ts");
+  for (const variantId of [
+    "2410100547241619400",
+    "1729442345210359808",
+    "1836583268918382602",
+    "1836583268918382603",
+    "1836583268918382604",
+    "1836583268918382605",
+    "1836583268918382606",
+    "1694170606784225280",
+    "1694170606872305664",
+    "1694170606926831616",
+    "1694170606989746176",
+    "1694170607052660736",
+  ]) {
+    assert.ok(products.includes(variantId), `catalog should map verified CJ variant ${variantId}`);
+    assert.ok(cj.includes(`"${variantId}"`), `checkout should validate CJ variant ${variantId}`);
+  }
 });

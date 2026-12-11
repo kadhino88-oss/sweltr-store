@@ -16,6 +16,8 @@ export type WinterProduct = {
   variants?: string[];
   /** Choix de variante reliés à une référence fournisseur vérifiée. */
   purchaseVariants?: Array<{ id: string; label: string }>;
+  /** Libellé adapté au type de choix (taille, pointure, format…). */
+  variantLabel?: string;
   href?: string;
 };
 
@@ -24,15 +26,17 @@ export const WINTER_PRODUCTS: WinterProduct[] = [
     slug: "plaid-velours-bulle",
     name: "Couverture velours à bulles",
     eyebrow: "DOUCEUR HIVERNALE",
-    short: "Le plaisir d’une pause cocooning, avec une texture à bulles qui donne envie de s’installer et de ralentir.",
-    description: "Cette couverture à bulles en fausse fourrure façon lapin présente une texture moelleuse et une finition épaisse sur les deux faces. Elle accompagne les soirées sur le canapé ou ajoute une couche confortable au lit. Son relief apporte du caractère au coin détente et invite à s’installer pour lire ou se reposer. Plusieurs formats et coloris sont prévus pour la collection SWELTR.",
+    short: "Une grande couverture ivoire à relief de bulles pour rendre les soirées à la maison plus douces et accueillantes.",
+    description: "La couverture velours à bulles SWELTR apporte une texture en relief et une finition épaisse sur les deux faces. Le modèle proposé mesure 100 × 150 cm, en blanc lait : un format facile à poser sur un fauteuil, à garder près du canapé ou à emporter pour une pause confortable. Sa matière polyester façon fausse fourrure et son aspect lumineux en font une pièce douce pour compléter un coin détente.",
     image: "/images/catalog/product-21132f894bf8.jpg",
-    alt: "Couverture douce à relief de bulles posée dans un intérieur chaleureux",
-    highlights: ["Texture douce façon fausse fourrure", "Finition épaisse sur les deux faces", "Prix SWELTR : 49,99 CHF"],
+    alt: "Couverture ivoire à relief de bulles posée sur un lit dans un intérieur clair",
+    highlights: ["Texture à bulles en fausse fourrure façon lapin", "Format confirmé : 100 × 150 cm · blanc lait", "Prix SWELTR : 49,99 CHF"],
     category: "Confort maison",
-    availability: "planned",
+    availability: "existing",
     retailPrice: 49.99,
-    variants: ["Plusieurs coloris et dimensions sont prévus pour la collection SWELTR."],
+    variants: ["Coloris : blanc lait (Milky White)", "Dimensions indiquées par le fournisseur : 100 × 150 cm", "Matière indiquée : fibre polyester", "Contenu : une couverture"],
+    variantLabel: "Format et coloris",
+    purchaseVariants: [{ id: "2410100547241619400", label: "Blanc lait · 100 × 150 cm" }],
   },
   {
     slug: "pyjama-plaid",
@@ -44,22 +48,33 @@ export const WINTER_PRODUCTS: WinterProduct[] = [
     alt: "Sweat-plaid ample à capuche avec grande poche pour les soirées à la maison",
     highlights: ["Velours double face et coupe ample", "Taille unique : environ 156 cm de tour de poitrine et 100 cm de longueur", "Prix SWELTR : 44,99 CHF"],
     category: "Vêtements cocooning",
-    availability: "planned",
+    availability: "existing",
     retailPrice: 44.99,
     variants: ["Coloris vert armée, taille unique", "Mesures indicatives : environ 156 cm de tour de poitrine et 100 cm de longueur", "Composition principale : 80 % polyester"],
+    variantLabel: "Coloris et taille",
+    purchaseVariants: [{ id: "1729442345210359808", label: "Vert armée · taille unique" }],
   },
   {
     slug: "bottes-plaid",
-    name: "Chaussons fourrés d’hiver",
+    name: "Chaussons fourrés imprimé vache",
     eyebrow: "PIEDS AU CHAUD",
-    short: "Un petit rituel de confort à la maison : des chaussons fourrés fantaisie pour accompagner les journées fraîches.",
-    description: "Ces chaussons fourrés apportent une note ludique aux instants passés à la maison et complètent naturellement une tenue cocooning. Le visuel de la référence sélectionnée montre une finition douce et fantaisie. Le prix public SWELTR est fixé ; les pointures, coloris et détails de la variante livrée seront contrôlés avant toute commande.",
+    short: "Une paire moelleuse au motif vache pour enfiler une touche fantaisie lors des moments détente à la maison.",
+    description: "Ces chaussons fourrés à motif vache réunissent une silhouette ludique et une doublure douce pour les moments de détente en intérieur. Choisis le coloris brun et la pointure fournisseur qui te convient, de 36–37 à 44–45. La fiche affiche précisément la variante sélectionnée afin que tu puisses vérifier la pointure avant de l’ajouter au panier.",
     image: "/images/catalog/product-28eb87691538.jpg",
-    alt: "Chaussons d’hiver fourrés fantaisie pour la maison",
-    highlights: ["Une touche fantaisie pour le confort à la maison", "Pensés pour les moments détente en intérieur", "Prix public SWELTR : 29,99 CHF · pointures bientôt confirmées"],
+    alt: "Chaussons fourrés brun et blanc à motif vache portés à la maison",
+    highlights: ["Motif vache brun et blanc", "Pointures fournisseur : 36–37 à 44–45", "Prix SWELTR : 29,99 CHF"],
     category: "Confort des pieds",
-    availability: "planned",
+    availability: "existing",
     retailPrice: 29.99,
+    variants: ["Coloris proposé : brun à motif vache", "Pointures indiquées par le fournisseur : 36–37, 38–39, 40–41, 42–43 et 44–45", "Contenu : une paire de chaussons"],
+    variantLabel: "Pointure · coloris brun",
+    purchaseVariants: [
+      { id: "1836583268918382602", label: "Brun · 36–37" },
+      { id: "1836583268918382603", label: "Brun · 38–39" },
+      { id: "1836583268918382604", label: "Brun · 40–41" },
+      { id: "1836583268918382605", label: "Brun · 42–43" },
+      { id: "1836583268918382606", label: "Brun · 44–45" },
+    ],
   },
   {
     slug: "gants-thermiques-hiver",
@@ -147,10 +162,10 @@ export const WINTER_PRODUCTS: WinterProduct[] = [
   },
   {
     slug: "sous-vetements-thermiques",
-    name: "Ensemble thermique en peluche",
+    name: "Ensemble thermique deux pièces",
     eyebrow: "UNE COUCHE DE CHALEUR",
-    short: "Un haut à manches longues et un pantalon assorti pour composer une tenue cocooning les jours froids.",
-    description: "Cet ensemble deux pièces réunit un haut à col rond et un pantalon assorti dans une matière douce pensée pour les journées froides. La coupe rouge présentée se porte à la maison ou sous une tenue d’extérieur. Avant de choisir, compare les mesures du guide des tailles avec un vêtement que tu portes déjà pour trouver l’ajustement qui te convient.",
+    short: "Un haut à manches longues et son pantalon assorti pour composer une tenue douce sous les vêtements ou à la maison.",
+    description: "Cet ensemble thermique deux pièces associe un haut à manches longues et un pantalon assorti. Le modèle proposé est noir, avec un col rond et une doublure intérieure orangée visible sur la photo. Choisis la taille affichée par le fournisseur parmi L, XL, 2XL, 3XL et 4XL ; compare-la à un vêtement que tu portes déjà, car aucun tableau de mesures détaillé n’est fourni pour cette sélection.",
     image: "/images/catalog/product-f7892b0a40b2.jpg",
     images: [
       "/images/catalog/product-f7892b0a40b2.jpg",
@@ -162,11 +177,20 @@ export const WINTER_PRODUCTS: WinterProduct[] = [
       "/images/catalog/product-c8d0e8709ce7.jpg",
       "/images/catalog/product-7212126e7499.jpg",
     ],
-    alt: "Ensemble thermique rouge composé d’un haut à manches longues et d’un pantalon assorti",
-    highlights: ["Modèle et variantes en cours de confirmation", "Description et prix affichés après validation", "Bientôt disponible · prix à confirmer"],
+    alt: "Ensemble thermique noir deux pièces avec intérieur orangé, haut et pantalon assortis",
+    highlights: ["Ensemble composé d’un haut et d’un pantalon", "Noir · col rond · tailles fournisseur L à 4XL", "Prix SWELTR : 39,99 CHF"],
     category: "Vêtements thermiques",
-    availability: "planned",
-    variants: ["Coloris présenté : rouge", "Consulte les mesures du guide des tailles avant de choisir."],
+    availability: "existing",
+    retailPrice: 39.99,
+    variants: ["Coloris : noir", "Modèle choisi : col rond", "Tailles actuellement reliées au panier : L, XL, 2XL, 3XL et 4XL", "Contenu : un haut à manches longues et un pantalon assorti", "Aucun tableau de mesures détaillé n’est fourni pour cette sélection."],
+    variantLabel: "Taille",
+    purchaseVariants: [
+      { id: "1694170606784225280", label: "Noir · col rond · L" },
+      { id: "1694170606872305664", label: "Noir · col rond · XL" },
+      { id: "1694170606926831616", label: "Noir · col rond · 2XL" },
+      { id: "1694170606989746176", label: "Noir · col rond · 3XL" },
+      { id: "1694170607052660736", label: "Noir · col rond · 4XL" },
+    ],
   },
 ];
 

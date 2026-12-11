@@ -25,7 +25,7 @@ export default function AddProductToCartButton({ productSlug, label = "Ajouter s
   return (
     <div className="grid gap-2">
       {options.length > 1 && <label className="grid gap-1 text-xs font-semibold text-slate-700">
-        Coloris
+        {product?.variantLabel ?? "Option"}
         <select aria-label={`Coloris ${product?.name ?? "du produit"}`} value={selectedVariantId} onChange={(event) => { setSelectedVariantId(event.target.value); setAdded(false); }} className="min-h-10 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm font-medium outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
           {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
         </select>

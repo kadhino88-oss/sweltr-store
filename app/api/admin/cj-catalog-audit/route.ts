@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
   if (!authorized(req)) return reply({ error: "Non autorisé." }, 401);
   if (!process.env.CJ_API_KEY) return reply({ error: "Configuration fournisseur absente." }, 503);
 
-  let body: { productIds?: unknown; variants?: unknown; destinations?: unknown };
+  let body: { productIds?: unknown; variants?: unknown; destinations?: unknown; includeMaterials?: unknown };
   try { body = await req.json(); } catch { return reply({ error: "Requête invalide." }, 400); }
 
   const productIds = Array.isArray(body.productIds)
@@ -118,6 +118,29 @@ export async function POST(req: NextRequest) {
       const products = [];
       for (const pid of [...new Set(productIds)]) {
         const product = await queryProduct(pid, accessToken);
+        let certificationFiles: Array<{ name: string; files: string[] }> | null = null;
+        let materialsAccess: string | null = null;
+        if (body.includeMaterials === true && pid === "2410160822341604500") {
+          const materialUrl = new URL(`${CJ_API_BASE_URL}/product/material/query`);
+          materialUrl.searchParams.set("pid", pid);
+          await paceCjCalls();
+          const materialResponse = await fetch(materialUrl, {
+            headers: { "CJ-Access-Token": accessToken },
+            cache: "no-store",
+          });
+          const materialResult = await materialResponse.json() as {
+            result?: boolean; code?: number; message?: string;
+            data?: Array<{ nameEn?: unknown; nameAbb?: unknown; type?: unknown; files?: Array<{ name?: unknown }> }>;
+          };
+          if (materialResult.result && Array.isArray(materialResult.data)) {
+            certificationFiles = materialResult.data.filter((item) => Number(item.type) === 0).map((item) => ({
+              name: String(item.nameEn || item.nameAbb || "Certification"),
+              files: Array.isArray(item.files) ? item.files.map((file) => String(file.name || "file")).slice(0, 5) : [],
+            }));
+          } else {
+            materialsAccess = `indisponible (${materialResponse.status}, code ${materialResult.code ?? "inconnu"})`;
+          }
+        }
         products.push({
           productId: pid,
           name: String(product.nameen || product.nameEn || product.productNameEn || ""),
@@ -125,7 +148,8 @@ export async function POST(req: NextRequest) {
           priceRangeUsd: String(product.sellprice || product.sellPrice || ""),
           material: String(product.materialen || product.materialEn || "").slice(0, 500),
           properties: String(product.propertyen || product.propertyEn || "").slice(0, 300),
-          certifications: Array.isArray(product.certificationMaterialList) ? product.certificationMaterialList.length : 0,
+          certifications: certificationFiles ?? (Array.isArray(product.certificationMaterialList) ? product.certificationMaterialList.length : 0),
+          ...(materialsAccess ? { materialsAccess } : {}),
           variants: summarizeVariants(product),
         });
       }

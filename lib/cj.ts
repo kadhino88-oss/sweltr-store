@@ -214,6 +214,18 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
     "1715565863606161408": /glove|mitten/i,
     "2410090540221610300": /scarf|neck.?warmer/i,
     "1573872746495488003": /sock/i,
+    "2410100547241619400": /blanket|quilt|throw/i,
+    "1729442345210359808": /hoodie|wearable blanket/i,
+    "1836583268918382602": /slipper/i,
+    "1836583268918382603": /slipper/i,
+    "1836583268918382604": /slipper/i,
+    "1836583268918382605": /slipper/i,
+    "1836583268918382606": /slipper/i,
+    "1694170606784225280": /thermal underwear|thermal clothing/i,
+    "1694170606872305664": /thermal underwear|thermal clothing/i,
+    "1694170606926831616": /thermal underwear|thermal clothing/i,
+    "1694170606989746176": /thermal underwear|thermal clothing/i,
+    "1694170607052660736": /thermal underwear|thermal clothing/i,
   };
   const expectedName = expectedProductPattern[vid];
   const pid = typeof result.data.pid === "string" ? result.data.pid : "";

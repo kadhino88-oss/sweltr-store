@@ -16,21 +16,21 @@ const siteUrl = getSiteUrl();
 const productGuides: Record<string, { forWho: string; reason: string; use: string; caution: string }> = {
   "plaid-velours-bulle": {
     forWho: "Pour aménager un coin lecture, regarder un film au chaud ou offrir une pause douce à la maison.",
-    reason: "Son relief à bulles apporte une texture douce et du caractère au canapé. Plusieurs dimensions et couleurs sont prévues pour la collection SWELTR. Prix public : 49,99 CHF.",
+    reason: "Son relief à bulles apporte une texture douce et du caractère au canapé. Le modèle SWELTR proposé ici est blanc lait, au format 100 × 150 cm, à 49,99 CHF.",
     use: "Déplie la couverture sur un canapé ou un lit, puis suis l’étiquette fournie pour le lavage et le séchage.",
     caution: "La composition et les consignes d’entretien dépendent de la variante finale ; vérifie l’étiquette avant le premier lavage.",
   },
   "pyjama-plaid": {
     forWho: "Pour celles et ceux qui aiment prolonger les soirées à la maison dans une tenue ample et décontractée.",
-    reason: "Une pièce cocooning facile à enfiler pour lire, regarder un film ou télétravailler au calme. Prix public SWELTR : 44,99 CHF.",
+    reason: "Une pièce cocooning facile à enfiler pour lire, regarder un film ou télétravailler au calme. Le modèle vert armée à taille unique est proposé à 44,99 CHF.",
     use: "Porte-le par-dessus une tenue adaptée à la température de la pièce et suis l’étiquette du vêtement pour l’entretien.",
     caution: "Les mesures peuvent varier légèrement d’un article à l’autre. Compare-les avec celles d’un sweat que tu portes confortablement ; les couleurs peuvent aussi légèrement varier selon l’écran.",
   },
   "bottes-plaid": {
     forWho: "Pour compléter les moments cocooning à la maison avec une paire de chaussons fantaisie.",
-    reason: "Un détail ludique qui accompagne une tenue détente et s’accorde au thème de la collection hiver. Prix public SWELTR : 29,99 CHF.",
-    use: "À porter en intérieur avec une pointure adaptée. Vérifie le guide des tailles avant de choisir.",
-    caution: "La pointure et les coloris disponibles doivent être confirmés avant l’ouverture des commandes.",
+    reason: "Le motif vache brun et blanc apporte un détail ludique à une tenue détente. La paire est proposée à 29,99 CHF dans cinq pointures fournisseur.",
+    use: "À porter en intérieur. Sélectionne une pointure avant l’ajout au panier et compare l’indication 36–37, 38–39, 40–41, 42–43 ou 44–45 à ta pointure habituelle.",
+    caution: "Les pointures sont celles indiquées pour la variante fournisseur. Si tu hésites entre deux tailles, vérifie les mesures de tes chaussons actuels avant de choisir.",
   },
   "chauffe-mains": {
     forWho: "Pour les personnes qui recherchent une option compacte à garder à portée de main pendant la saison froide.",
@@ -40,9 +40,9 @@ const productGuides: Record<string, { forWho: string; reason: string; use: strin
   },
   "sous-vetements-thermiques": {
     forWho: "Pour celles et ceux qui souhaitent étudier une couche supplémentaire sous leur tenue d’hiver.",
-    reason: "Le haut pullover et le pantalon assorti réunissent deux pièces dans une seule tenue détente. Le prix public SWELTR est de 39,99 CHF.",
-    use: "Consulte le guide des tailles avant de choisir et respecte l’étiquette pour l’entretien.",
-    caution: "Vérifie la taille choisie et les instructions de lavage indiquées sur l’étiquette du vêtement.",
+    reason: "Le haut à manches longues et le pantalon assorti composent une tenue coordonnée pour la maison ou sous une tenue d’hiver. Le modèle noir à col rond est proposé à 39,99 CHF.",
+    use: "Choisis la taille L, XL, 2XL, 3XL ou 4XL affichée sur la fiche, puis respecte les instructions d’entretien inscrites sur l’étiquette du vêtement.",
+    caution: "Aucun tableau de mesures détaillé n’est fourni pour cette sélection. Compare les tailles fournisseur à un ensemble que tu portes déjà avant de commander.",
   },
   "gants-thermiques-hiver": {
     forWho: "Pour les trajets, les promenades et les journées fraîches où une paire de gants pratique complète ta tenue d’hiver.",
@@ -138,8 +138,8 @@ export default async function WinterProductPage({ params }: { params: Promise<{ 
             </ul>
 
             {isAvailable && <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-              <p className="inline-flex items-center gap-2 text-sm font-bold"><CheckCircle2 size={17} className="text-emerald-700"/>Disponible à l’unité et dans les kits</p>
-              <p className="mt-1 text-xs leading-5 text-slate-600">Le prix indiqué ici est celui de l’article seul. Chaque kit affiche son contenu et son tarif complet.</p>
+              <p className="inline-flex items-center gap-2 text-sm font-bold"><CheckCircle2 size={17} className="text-emerald-700"/>Disponible à l’unité{relatedTiers.length ? " et dans les kits associés" : ""}</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">Le prix affiché correspond à l’article seul. Les variantes proposées sont précisées avant l’ajout au panier.</p>
             </div>}
 
             {isAvailable && <div className="mt-6"><p className="text-xs font-bold uppercase tracking-widest text-slate-500">Kits qui contiennent cet article</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{relatedTiers.map((tier) => <Link key={tier.id} href={`/produit/${tier.slug}`} className="rounded-xl border border-slate-200 bg-white p-3 transition hover:border-amber-400 hover:bg-amber-50"><span className="block text-sm font-bold">{tier.name}</span><span className="mt-1 block text-lg font-black">{formatPrice(tier.price)}</span><span className="mt-1 block text-[11px] leading-4 text-slate-600">{tier.items.join(" · ")}</span></Link>)}</div></div>}
@@ -163,7 +163,7 @@ export default async function WinterProductPage({ params }: { params: Promise<{ 
         <section className="mt-5 rounded-2xl border border-amber-200 bg-amber-50/70 p-6 md:p-8"><h2 className="text-xl font-black">Précautions et informations à vérifier</h2><p className="mt-3 text-sm leading-7 text-slate-700">{guide?.caution || "Les précautions, le mode d’emploi et l’entretien seront ajoutés après validation du produit retenu et des documents du fabricant."}</p></section>
 
         <section className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 md:p-8" aria-labelledby="product-faq-title"><p className="font-mono text-[10px] font-bold uppercase tracking-[.18em] text-amber-700">Questions fréquentes</p><h2 id="product-faq-title" className="mt-2 text-2xl font-black">Ce qu’il faut savoir avant de choisir</h2><div className="mt-4 divide-y divide-slate-200">
-          <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Peut-on commander cet article seul ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable && product.retailPrice !== undefined ? `Oui. ${product.name} est disponible seul à ${formatPrice(product.retailPrice)}. Tu peux aussi le retrouver dans les kits associés.` : "Cet article est présenté dans la sélection SWELTR. Consulte le catalogue pour découvrir les produits actuellement proposés."}</p></details>
+          <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Peut-on commander cet article seul ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable && product.retailPrice !== undefined ? `Oui. ${product.name} est proposé seul à ${formatPrice(product.retailPrice)}.${relatedTiers.length ? " Tu peux aussi le retrouver dans les kits associés." : ""}` : "Cet article est présenté dans la sélection SWELTR. Consulte le catalogue pour découvrir les produits actuellement proposés."}</p></details>
           <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Quel est son prix ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">{isAvailable && product.retailPrice !== undefined ? `${product.name} coûte ${formatPrice(product.retailPrice)} à l’unité. Les kits associés ont leurs propres prix et leur composition est détaillée sur chaque fiche.` : product.retailPrice !== undefined ? `Le prix public SWELTR est ${formatPrice(product.retailPrice)}. La commande sera ouverte après vérification finale des variantes et de l’expédition.` : "Bientôt disponible · prix à confirmer. Le tarif sera publié après validation de la référence et des coûts de livraison."}</p></details>
           <details className="group py-4"><summary className="cursor-pointer list-none font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-600">Pourquoi acheter chez SWELTR ?<span className="float-right text-amber-700" aria-hidden="true">＋</span></summary><p className="mt-3 text-sm leading-7 text-slate-600">Tu peux comparer le contenu exact des kits, voir leur prix complet avant de choisir et consulter les consignes disponibles. Les nouveautés qui ne sont pas encore validées restent clairement indiquées comme en préparation.</p></details>
         </div></section>

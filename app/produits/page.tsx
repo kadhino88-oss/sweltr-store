@@ -14,12 +14,12 @@ import { WINTER_PRODUCTS } from "@/lib/winter-products";
 const siteUrl = getSiteUrl();
 
 export const metadata: Metadata = {
-  title: "Produits d’hiver et kits SWELTR | Catalogue",
-  description: "Découvrez les trois kits d’hiver SWELTR et les accessoires qu’ils contiennent. Comparez les prix confirmés et repérez les nouveautés en préparation.",
+  title: "Boutique SWELTR | Kits et produits d’hiver",
+  description: "Découvrez les kits et les produits d’hiver SWELTR à l’unité : gants, couverture, sweat-plaid, chaussons et ensemble thermique, avec leurs prix et variantes.",
   alternates: { canonical: `${siteUrl}/produits` },
   openGraph: {
-    title: "Catalogue des produits d’hiver SWELTR",
-    description: "Comparez les kits d’hiver SWELTR, leurs articles inclus et les prochaines références en préparation.",
+    title: "Boutique SWELTR : kits et produits d’hiver",
+    description: "Comparez les kits SWELTR et les produits d’hiver disponibles à l’unité. Consultez les prix, tailles et détails avant de choisir.",
     url: `${siteUrl}/produits`, siteName: "SWELTR", locale: "fr_CH", type: "website",
   },
 };
@@ -43,8 +43,8 @@ export default async function ProductsCatalogPage({ searchParams }: { searchPara
       <header className="bg-[#10151D] px-4 py-9 text-white sm:px-6 md:px-10 md:py-14">
         <div className="mx-auto max-w-7xl">
           <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-amber-300 sm:text-xs">Catalogue SWELTR · Collection hiver</p>
-          <h1 className="mt-3 max-w-3xl font-display text-3xl font-black leading-tight sm:text-4xl md:text-5xl">Des accessoires d’hiver, réunis dans le kit qui te convient.</h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-white/75 sm:text-base sm:leading-7">Commence par comparer les trois kits et leur contenu exact. Les nouveautés restent identifiées comme en préparation tant que leur prix et leur disponibilité ne sont pas confirmés.</p>
+          <h1 className="mt-3 max-w-3xl font-display text-3xl font-black leading-tight sm:text-4xl md:text-5xl">Le confort d’hiver, en produit seul ou en kit.</h1>
+          <p className="mt-4 max-w-2xl text-sm leading-6 text-white/75 sm:text-base sm:leading-7">Découvre les kits, puis choisis aussi tes produits à l’unité. Les tarifs et variantes sont indiqués sur chaque fiche ; les références encore en préparation restent signalées clairement.</p>
           <form action="/produits" role="search" className="mt-6 flex max-w-xl items-center rounded-full border border-white/20 bg-white/5 pl-4 pr-1.5 focus-within:border-amber-300">
             <Search size={17} className="mr-2 shrink-0 text-white/55" aria-hidden="true" />
             <input name="q" type="search" defaultValue={rawQuery} placeholder="Rechercher un kit ou un accessoire…" aria-label="Rechercher dans le catalogue" className="min-w-0 flex-1 bg-transparent py-3 text-sm text-white outline-none placeholder:text-white/45" />
@@ -66,7 +66,7 @@ export default async function ProductsCatalogPage({ searchParams }: { searchPara
         </section>}
 
         {active.length > 0 && <section aria-labelledby="accessoires-title" className="mb-12">
-          <div className="mb-6"><p className="font-mono text-[10px] font-bold uppercase tracking-[.2em] text-amber-700">Disponibles seuls ou en kit</p><h2 id="accessoires-title" className="mt-2 font-display text-2xl font-black sm:text-3xl">Choisis tes accessoires à l’unité</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Chaque accessoire affiche son prix à l’unité. Tu peux aussi le retrouver dans les kits d’hiver SWELTR.</p></div>
+          <div className="mb-6"><p className="font-mono text-[10px] font-bold uppercase tracking-[.2em] text-amber-700">Disponibles à l’unité · prix en CHF</p><h2 id="accessoires-title" className="mt-2 font-display text-2xl font-black sm:text-3xl">Choisis tes produits à l’unité</h2><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Chaque fiche affiche le tarif SWELTR et les options confirmées avant l’ajout au panier. Les kits restent détaillés séparément.</p></div>
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {active.map((product) => <article key={product.slug} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl">
               <Link href={`/produits/${product.slug}`} className="block"><div className="relative aspect-[4/3] bg-white"><Image src={product.image} alt={product.alt} fill sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw" className={product.slug === "plaid-velours-bulle" ? "object-cover object-[center_74%]" : "object-contain p-5"}/></div></Link>
