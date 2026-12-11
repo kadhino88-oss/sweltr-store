@@ -9,10 +9,18 @@ const CANDIDATES: Record<string, RegExp> = {
   "1721083907707244544": /blanket|quilt|throw/i,
   "1374599054109052928": /hoodie|wearable blanket/i,
   "1836582311094538240": /slipper/i,
+  "1836583268863856640": /slipper/i,
   "2410160822341604500": /hand.?warmer/i,
   "1694170605223944192": /thermal underwear|thermal clothing/i,
 };
 const DESTINATIONS = new Set(["CH", "FR", "US", "CA", "GB"]);
+let lastCjCallAt = 0;
+
+async function paceCjCalls() {
+  const delay = Math.max(0, 1_100 - (Date.now() - lastCjCallAt));
+  if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+  lastCjCallAt = Date.now();
+}
 
 function reply(body: Record<string, unknown>, status = 200) {
   return NextResponse.json(body, {
@@ -34,15 +42,17 @@ function authorized(req: NextRequest) {
 type CjProduct = Record<string, unknown>;
 
 async function queryProduct(pid: string, token: string): Promise<CjProduct> {
+  await paceCjCalls();
   const response = await fetch(`${CJ_API_BASE_URL}/product/productDetail/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "CJ-Access-Token": token },
     body: JSON.stringify({ id: pid }),
     cache: "no-store",
   });
-  if (!response.ok) throw new Error(`CJ produit HTTP ${response.status}`);
-  const body = await response.json() as { result?: boolean; data?: CjProduct };
-  if (!body.result || !body.data || String(body.data.id) !== pid) throw new Error("Produit CJ introuvable ou non confirmé.");
+  const body = await response.json() as { result?: boolean; message?: string; code?: number; data?: CjProduct };
+  if (!response.ok || !body.result || !body.data || String(body.data.id) !== pid) {
+    throw new Error(`CJ produit HTTP ${response.status} (${body.code ?? "sans code"}: ${body.message || "réponse invalide"})`);
+  }
   const name = String(body.data.nameen || body.data.nameEn || body.data.productNameEn || "");
   if (!CANDIDATES[pid].test(name)) throw new Error("Le produit CJ ne correspond pas à l'article attendu.");
   return body.data;
@@ -74,6 +84,7 @@ function summarizeVariants(product: CjProduct) {
       variantId: vid,
       sku: String(row.variantSku || row.sku || ""),
       label: String(row.variantKeyEn || row.variantkey || row.variantNameEn || row.nameen || row.name || "").slice(0, 180),
+      imageUrl: String(row.variantImage || row.img || ""),
       priceUsd: Number(row.variantSellPrice ?? row.sellPrice ?? row.sellprice ?? 0) || 0,
       weightGrams: Number(row.variantWeight ?? row.weight ?? 0) || 0,
       stock: stock.length ? stock : [{ countryCode: "", total: directTotal, cj: 0, factory: directTotal, verifiedWarehouse: null }],
@@ -95,13 +106,14 @@ export async function POST(req: NextRequest) {
   const destinations = Array.isArray(body.destinations)
     ? body.destinations.filter((code): code is string => typeof code === "string" && DESTINATIONS.has(code))
     : [];
-  if (productIds.length > 8 || selections.length > 8 || destinations.length > 5) {
+  if (productIds.length > 1 || selections.length > 1 || destinations.length > 1) {
     return reply({ error: "La requête dépasse la limite de contrôle." }, 400);
   }
   if (!productIds.length && !selections.length) return reply({ error: "Aucun article autorisé fourni." }, 400);
 
   try {
     const { accessToken } = await getCjAccessToken();
+    await paceCjCalls();
     if (productIds.length) {
       const products = [];
       for (const pid of [...new Set(productIds)]) {
@@ -135,6 +147,7 @@ export async function POST(req: NextRequest) {
       const url = new URL(`${CJ_API_BASE_URL}/product/variant/queryByVid`);
       url.searchParams.set("vid", vid);
       url.searchParams.set("features", "enable_inventory");
+      await paceCjCalls();
       const response = await fetch(url, { headers: { "CJ-Access-Token": accessToken }, cache: "no-store" });
       if (!response.ok) throw new Error(`CJ variante HTTP ${response.status}`);
       const variantResult = await response.json() as { result?: boolean; data?: CjProduct };
@@ -146,6 +159,7 @@ export async function POST(req: NextRequest) {
       const totalStock = inventories.reduce((sum, entry) => sum + Math.max(0, Number(entry.totalInventory) || 0), 0);
       const shipping = [];
       for (const countryCode of destinations) {
+        await paceCjCalls();
         const options = await getEligibleShippingOptions(countryCode, [{ vid, quantity: 1 }]);
         shipping.push({ countryCode, options });
       }
