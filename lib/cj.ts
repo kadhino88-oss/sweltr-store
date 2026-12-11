@@ -34,7 +34,7 @@ async function fetchCj(input: string | URL | Request, init?: RequestInit): Promi
   await previous;
 
   try {
-    const delay = Math.max(0, 500 - (Date.now() - lastCjRequestAt));
+    const delay = Math.max(0, 1_100 - (Date.now() - lastCjRequestAt));
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     lastCjRequestAt = Date.now();
     return await fetch(input, init);
