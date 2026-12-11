@@ -346,7 +346,10 @@ export async function findCjOrderByOrderNumber(
     : [];
 
   const existing = orders.find((item) =>
-    item.orderNum === orderNumber || item.orderNumber === orderNumber
+    item.orderNum === orderNumber
+    || item.orderNumber === orderNumber
+    || item.orderId === orderNumber
+    || item.cjOrderId === orderNumber
   );
 
   if (!existing) return null;
@@ -484,13 +487,28 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
     if (confirmData.result === false || (!confirmData.result && !confirmData.success && confirmData.code !== 200)) {
       throw new Error("CJ n’a pas confirmé la commande : " + (confirmData.message || "confirmation en attente"));
     }
-    const confirmationBlocked = confirmData.data?.submitSuccess === false
-      || confirmData.data?.result === 1
-      || confirmData.data?.result === 2
-      || confirmData.data?.interceptOrders?.length
+    const confirmationResult = confirmData.data?.result;
+    const hasBlockingDetails = Boolean(
+      confirmData.data?.interceptOrders?.length
       || confirmData.data?.unMatchOrderCodes?.length
-      || confirmData.data?.unMatchProductCodes?.length;
-    if (confirmationBlocked) {
+      || confirmData.data?.unMatchProductCodes?.length
+    );
+    const alreadySubmitted = confirmationResult === 3 && !hasBlockingDetails;
+    if (alreadySubmitted) {
+      shipmentOrderId = confirmData.data?.shipmentOrderId || confirmData.data?.shipmentsId;
+      if (!shipmentOrderId) {
+        const existingOrder = await findCjOrderByOrderNumber(orderId);
+        shipmentOrderId = existingOrder?.shipmentOrderId;
+      }
+      if (!shipmentOrderId) {
+        throw new CjOrderPreparationRejectedError("CJ indique que la commande est déjà confirmée, mais son identifiant de paiement reste introuvable.");
+      }
+    } else if (
+      confirmData.data?.submitSuccess === false
+      || confirmationResult === 1
+      || confirmationResult === 2
+      || hasBlockingDetails
+    ) {
       const intercepts = (confirmData.data?.interceptOrders ?? []).flatMap((entry) => {
         if (!entry || typeof entry !== "object") return [];
         const reasons = (entry as { interceptReason?: unknown }).interceptReason;
@@ -505,14 +523,16 @@ export async function prepareCjOrderForPayment(orderId: string, knownShipmentOrd
       const result = confirmData.data?.result;
       const summary = [
         `résultat ${typeof result === "number" ? result : "incomplet"}`,
+        `confirmation ${String(confirmData.data?.submitSuccess ?? "non renseignée")}`,
         `${confirmData.data?.unMatchOrderCodes?.length ?? 0} commande(s) bloquée(s)`,
         `${confirmData.data?.unMatchProductCodes?.length ?? 0} ligne(s) de conditionnement indisponible(s)`,
+        `identifiant de paiement ${confirmData.data?.shipmentOrderId || confirmData.data?.shipmentsId ? "présent" : "absent"}`,
       ];
       if (intercepts.length) summary.push(intercepts.slice(0, 4).join("; "));
       throw new CjOrderPreparationRejectedError(`CJ a bloqué la confirmation : ${summary.join(" · ")}.`);
+    } else {
+      shipmentOrderId = confirmData.data?.shipmentOrderId || confirmData.data?.shipmentsId;
     }
-
-    shipmentOrderId = confirmData.data?.shipmentOrderId || confirmData.data?.shipmentsId;
   }
   if (!shipmentOrderId) {
     throw new Error("CJ a confirmé la commande mais n’a retourné aucun shipmentOrderId. Paiement automatique bloqué.");

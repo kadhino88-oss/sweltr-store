@@ -57,8 +57,10 @@ test("CJ blocks incomplete parent orders and checks the exact supplier amount be
   assert.match(cj, /unMatchOrderCodes\?\.length/);
   assert.match(cj, /interceptOrders\?\.length/);
   assert.match(cj, /data\?\.submitSuccess === false/);
-  assert.match(cj, /confirmationBlocked/);
+  assert.match(cj, /hasBlockingDetails/);
   assert.match(cj, /interceptReasonCode/);
+  assert.match(cj, /confirmationResult === 3/);
+  assert.match(cj, /findCjOrderByOrderNumber\(orderId\)/);
   assert.match(cj, /CjOrderPreparationRejectedError/);
   assert.match(cj, /paymentInformation\?\.payableAmount/);
   assert.match(cj, /payableAmountUsd/);
