@@ -24,6 +24,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const suppliedEmail = (body as Record<string, unknown>).customerEmail;
+  const customerEmail = typeof suppliedEmail === "string"
+    ? suppliedEmail.trim()
+    : "";
+  if (customerEmail.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail)) {
+    return NextResponse.json({ error: "Saisis une adresse e-mail valide pour recevoir ton reçu de paiement." }, { status: 400 });
+  }
+  const suppliedRequestId = (body as Record<string, unknown>).checkoutRequestId;
+  if (typeof suppliedRequestId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(suppliedRequestId)) {
+    return NextResponse.json({ error: "Actualise ton panier avant de réessayer le paiement." }, { status: 400 });
+  }
+
   const items = normalizeStoreOrder(body);
   if (!items) return NextResponse.json({ error: "Sélection invalide." }, { status: 400 });
   const countryCode = typeof (body as Record<string, unknown>).countryCode === "string"
@@ -56,6 +68,7 @@ export async function POST(req: NextRequest) {
       : (process.env.SITE_URL || "https://sweltr-store-five.vercel.app");
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      customer_email: customerEmail,
       locale: "auto",
       // Manual capture is only offered for compatible card payments.
       allowed_payment_method_types: ["card"],
@@ -64,6 +77,9 @@ export async function POST(req: NextRequest) {
       // after CJ confirms the supplier order is paid; failures release the hold.
       payment_intent_data: {
         capture_method: "manual",
+        // Stripe emails the payment receipt after the webhook captures the
+        // authorized payment, once CJ has confirmed the supplier order is paid.
+        receipt_email: customerEmail,
         metadata: {
           orderType: "store-cart",
           transactionFlow: "supplier-paid-before-capture-v1",
@@ -107,7 +123,7 @@ export async function POST(req: NextRequest) {
       }],
       success_url: `${siteUrl.replace(/\/$/, "")}/succes?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl.replace(/\/$/, "")}/annulation`,
-    });
+    }, { idempotencyKey: `sweltr-checkout-${suppliedRequestId}` });
     if (!session.url) {
       console.error("Stripe Checkout n'a retourné aucune URL de paiement.");
       return NextResponse.json({ error: "Impossible d’ouvrir la page de paiement. Réessaie plus tard." }, { status: 502 });

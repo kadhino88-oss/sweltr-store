@@ -72,7 +72,7 @@ export default async function SuccesPage({ searchParams }: SuccessPageProps) {
       return <SuccessPageClient status="pending" sessionId={sessionId} />;
     }
 
-    return <SuccessPageClient status="confirmed" tracking={tracking} />;
+    return <SuccessPageClient status="confirmed" tracking={tracking} sessionId={!tracking ? sessionId : undefined} />;
   } catch (error: unknown) {
     console.error("Vérification de la session de paiement impossible :", getStripeErrorDetails(error));
     return <SuccessPageClient status="unverified" />;

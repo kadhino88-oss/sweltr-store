@@ -48,15 +48,16 @@ const statusCopy = {
 export default function SuccessPageClient({ status, tracking, sessionId }: SuccessPageClientProps) {
   const router = useRouter();
   useEffect(() => {
-    if (status !== "pending" || !sessionId) return;
+    if (!sessionId || (status !== "pending" && !(status === "confirmed" && !tracking))) return;
+    const waitForPayment = status === "pending";
     let attempts = 0;
     const interval = window.setInterval(() => {
       attempts += 1;
       router.refresh();
-      if (attempts >= 15) window.clearInterval(interval);
-    }, 3000);
+      if (attempts >= (waitForPayment ? 15 : 20)) window.clearInterval(interval);
+    }, waitForPayment ? 3000 : 30000);
     return () => window.clearInterval(interval);
-  }, [router, sessionId, status]);
+  }, [router, sessionId, status, tracking]);
 
   const copy = statusCopy[status];
   const StatusIcon = copy.Icon;
@@ -104,7 +105,7 @@ export default function SuccessPageClient({ status, tracking, sessionId }: Succe
               <>
                 <p className="mb-2 text-xs font-bold uppercase tracking-widest text-gold-deep">Prochaine étape</p>
                 <h2 className="font-display text-lg font-semibold text-ink">Préparation de ta commande</h2>
-                <p className="mt-2 text-sm text-soft">Le numéro de suivi apparaîtra ici dès qu’il sera disponible. Tu peux revenir sur cette page pour vérifier.</p>
+                <p className="mt-2 text-sm text-soft">Cette page actualise automatiquement le suivi pendant 10 minutes. Le lien de suivi apparaîtra dès que le transporteur l’aura créé.</p>
               </>
             )}
           </div>

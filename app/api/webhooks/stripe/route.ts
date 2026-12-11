@@ -199,7 +199,7 @@ export async function POST(req: NextRequest) {
         shippingAddress2: address.line2 || "",
         shippingZip: address.postal_code,
         shippingPhone: session.customer_details?.phone || "",
-        email: session.customer_details?.email || "",
+        email: session.customer_details?.email || session.customer_email || "",
       }, [{ vid: variantId, quantity: 1 }]);
       if (!order?.orderId) return webhookRetryResponse("Commande fournisseur non confirmée.");
       let shipmentOrderId = order.shipmentOrderId;
@@ -374,7 +374,7 @@ export async function POST(req: NextRequest) {
         shippingAddress2: address.line2 || "",
         shippingZip: address.postal_code,
         shippingPhone: session.customer_details?.phone || "",
-        email: session.customer_details?.email || "",
+        email: session.customer_details?.email || session.customer_email || "",
       },
       supplierItems,
       shippingQuote.logisticName,

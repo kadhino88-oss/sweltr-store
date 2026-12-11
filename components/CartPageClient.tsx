@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Loader2, Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
@@ -31,6 +31,8 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
   const [loading, setLoading] = useState(false);
   const [quoting, setQuoting] = useState(false);
   const [error, setError] = useState("");
+  const [customerEmail, setCustomerEmail] = useState("");
+  const checkoutRequestId = useRef("");
   const [countryCode, setCountryCode] = useState("CH");
   const [quote, setQuote] = useState<{ countryCode: string; itemsKey: string; shippingAmountCents: number; minDays: number; maxDays: number } | null>(null);
   const details = useMemo<CartDisplayItem[]>(() => items.flatMap<CartDisplayItem>((item) => {
@@ -49,7 +51,10 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
   const countryNames = useMemo(() => new Intl.DisplayNames(["fr"], { type: "region" }), []);
   const countries = useMemo(() => SHIPPING_COUNTRIES.map((code) => ({ code, name: countryNames.of(code) || code })).filter((entry) => entry.name !== entry.code).sort((a, b) => a.name.localeCompare(b.name, "fr")), [countryNames]);
 
-  useEffect(() => { setQuote(null); }, [itemsKey, countryCode]);
+  useEffect(() => {
+    setQuote(null);
+    checkoutRequestId.current = "";
+  }, [itemsKey, countryCode, customerEmail]);
 
   async function calculateShipping() {
     if (!salesReady) return;
@@ -72,6 +77,11 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
 
   async function checkout() {
     if (!salesReady) return;
+    const normalizedEmail = customerEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || normalizedEmail.length > 254) {
+      setError("Saisis une adresse e-mail valide pour recevoir ton reçu de paiement.");
+      return;
+    }
     if (!quote || quote.countryCode !== countryCode || quote.itemsKey !== itemsKey) {
       setError("Calcule les frais de livraison avant de poursuivre.");
       return;
@@ -79,10 +89,11 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
     setLoading(true);
     setError("");
     try {
+      checkoutRequestId.current ||= globalThis.crypto.randomUUID();
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: orderItems, countryCode }),
+        body: JSON.stringify({ items: orderItems, countryCode, customerEmail: normalizedEmail, checkoutRequestId: checkoutRequestId.current }),
       });
       const result = await response.json();
       if (!response.ok || typeof result.url !== "string") throw new Error(result.error || "Le paiement est momentanément indisponible.");
@@ -141,6 +152,9 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
 
             <aside className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:sticky lg:top-24">
               <h2 className="text-lg font-bold">Récapitulatif</h2>
+              <label htmlFor="customer-email" className="mt-5 block text-sm font-semibold">Adresse e-mail</label>
+              <input id="customer-email" type="email" autoComplete="email" inputMode="email" maxLength={254} required value={customerEmail} onChange={(event) => setCustomerEmail(event.target.value)} placeholder="toi@exemple.com" className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
+              <p className="mt-1 text-xs leading-5 text-slate-500">Pour recevoir automatiquement le reçu Stripe après confirmation du paiement.</p>
               <label htmlFor="shipping-country" className="mt-5 block text-sm font-semibold">Pays de livraison</label>
               <select id="shipping-country" value={countryCode} onChange={(event) => setCountryCode(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
                 {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
