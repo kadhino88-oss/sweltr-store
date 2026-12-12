@@ -8,10 +8,12 @@ import AddProductToCartButton from "@/components/AddProductToCartButton";
 import SiteHeader from "@/components/SiteHeader";
 import { TIERS } from "@/lib/data";
 import { formatPrice } from "@/lib/format";
+import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
 import { getSiteUrl } from "@/lib/site";
 import { WINTER_PRODUCTS } from "@/lib/winter-products";
 
 const siteUrl = getSiteUrl();
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Boutique SWELTR | Kits et produits d’hiver",
@@ -29,6 +31,7 @@ function matches(search: string, values: string[]) {
 }
 
 export default async function ProductsCatalogPage({ searchParams }: { searchParams?: Promise<{ q?: string }> }) {
+  const salesReady = isStoreFulfillmentReady();
   const resolvedSearchParams = searchParams ? await searchParams : undefined;
   const rawQuery = typeof resolvedSearchParams?.q === "string" ? resolvedSearchParams.q.trim().slice(0, 80) : "";
   const query = rawQuery.toLocaleLowerCase("fr-CH");
@@ -45,6 +48,7 @@ export default async function ProductsCatalogPage({ searchParams }: { searchPara
           <p className="font-mono text-[10px] font-bold uppercase tracking-[.22em] text-amber-300 sm:text-xs">Catalogue SWELTR · Collection hiver</p>
           <h1 className="mt-3 max-w-3xl font-display text-3xl font-black leading-tight sm:text-4xl md:text-5xl">Le confort d’hiver, en produit seul ou en kit.</h1>
           <p className="mt-4 max-w-2xl text-sm leading-6 text-white/75 sm:text-base sm:leading-7">Découvre les kits, puis choisis aussi tes produits à l’unité. Les tarifs et variantes sont indiqués sur chaque fiche ; les références encore en préparation restent signalées clairement.</p>
+          {!salesReady && <p role="status" className="mt-4 max-w-2xl rounded-xl border border-amber-300/40 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">La boutique est consultable. Les commandes en ligne ouvriront après la vérification du paiement et de l’expédition.</p>}
           <form action="/produits" role="search" className="mt-6 flex max-w-xl items-center rounded-full border border-white/20 bg-white/5 pl-4 pr-1.5 focus-within:border-amber-300">
             <Search size={17} className="mr-2 shrink-0 text-white/55" aria-hidden="true" />
             <input name="q" type="search" defaultValue={rawQuery} placeholder="Rechercher un kit ou un accessoire…" aria-label="Rechercher dans le catalogue" className="min-w-0 flex-1 bg-transparent py-3 text-sm text-white outline-none placeholder:text-white/45" />
