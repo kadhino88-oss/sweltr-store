@@ -33,10 +33,10 @@ const productGuides: Record<string, { forWho: string; reason: string; use: strin
     caution: "Les pointures sont celles indiquées pour la variante fournisseur. Si tu hésites entre deux tailles, vérifie les mesures de tes chaussons actuels avant de choisir.",
   },
   "chauffe-mains": {
-    forWho: "Pour les personnes qui recherchent une option compacte à garder à portée de main pendant la saison froide.",
-    reason: "Cette piste complète naturellement une gamme d’accessoires d’hiver. SWELTR attend la validation du modèle et de sa notice avant de le recommander ou de le vendre.",
-    use: "Le mode d’utilisation sera indiqué après vérification de la référence et des consignes fabricant.",
-    caution: "Ne commande pas cette référence à ce stade : alimentation, fonctionnement, précautions et disponibilité restent à vérifier.",
+    forWho: "Pour emporter une source de chaleur compacte lors des sorties par temps froid.",
+    reason: "Le modèle sélectionné associe une housse douce, une recharge USB-C et trois réglages indiqués sur sa fiche fabricant. Son format permet de le garder à portée de main dans un sac.",
+    use: "Recharge l’appareil par USB-C, puis sélectionne le réglage souhaité selon la notice fournie avec le produit. Le colis contient un chauffe-mains.",
+    caution: "Évite le contact prolongé avec la peau, particulièrement au réglage le plus chaud. Ne l’utilise pas pendant la charge ou s’il est endommagé ; respecte la notice fabricant. Prix, conformité documentaire et livraison par pays restent à valider avant la vente.",
   },
   "sous-vetements-thermiques": {
     forWho: "Pour celles et ceux qui souhaitent étudier une couche supplémentaire sous leur tenue d’hiver.",
