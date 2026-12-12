@@ -36,7 +36,7 @@ const productGuides: Record<string, { forWho: string; reason: string; use: strin
     forWho: "Pour emporter une source de chaleur compacte lors des sorties par temps froid.",
     reason: "Le modèle sélectionné associe une housse douce, une recharge USB-C et trois réglages indiqués sur sa fiche fabricant. Son format permet de le garder à portée de main dans un sac.",
     use: "Recharge l’appareil par USB-C, puis sélectionne le réglage souhaité selon la notice fournie avec le produit. Le colis contient un chauffe-mains.",
-    caution: "Évite le contact prolongé avec la peau, particulièrement au réglage le plus chaud. Ne l’utilise pas pendant la charge ou s’il est endommagé ; respecte la notice fabricant. Prix, conformité documentaire et livraison par pays restent à valider avant la vente.",
+    caution: "Évite le contact prolongé avec la peau, particulièrement au réglage le plus chaud. Ne l’utilise pas pendant la charge ou s’il est endommagé ; respecte la notice fabricant. Le transport dépend du pays : si aucun mode admissible ne s’affiche au panier, cette destination n’est pas desservie pour cet article.",
   },
   "sous-vetements-thermiques": {
     forWho: "Pour celles et ceux qui souhaitent étudier une couche supplémentaire sous leur tenue d’hiver.",

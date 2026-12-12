@@ -237,6 +237,8 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
     "1715565863606161408": /glove|mitten/i,
     "2410090540221610300": /scarf|neck.?warmer/i,
     "1573872746495488003": /sock/i,
+    "2410160822341604700": /hand.?warmer/i,
+    "2410160822341604800": /hand.?warmer/i,
     "2410100547241619400": /blanket|quilt|throw/i,
     "1729442345210359808": /hoodie|wearable blanket/i,
     "1836583268918382602": /slipper/i,
