@@ -1,5 +1,11 @@
 # SWELTR — état du sourcing fournisseur
-Mise à jour : 7 décembre 2026
+Mise à jour : 13 décembre 2026
+
+## Inventaire CJ authentifié du 13 décembre 2026
+- Les 21 variantes reliées aux huit produits individuels et aux trois kits ont toutes un stock total positif : couverture 11 365 ; pyjama-plaid 10 486 ; chaussons (cinq pointures) 10 869 à 13 034 ; gants (cinq coloris) 10 049 à 14 554 ; écharpe 12 271 ; chaussettes 11 618 ; chauffe-mains brun 13 412 et blanc 11 023 ; ensemble thermique (cinq tailles) 10 444 à 14 950.
+- Ces chiffres incluent le stock fournisseur. Seuls certains coloris de gants ont quelques unités en stock CJ ; la majorité des références n'est pas prépositionnée dans un entrepôt CJ. Le stock positif ne garantit donc ni une préparation immédiate ni une livraison dans le délai souhaité.
+- Devis CJ vérifiés vers CH/FR pour des variantes précises : couverture 100 × 150 cm, chaussons brun 36–37 et pyjama-plaid vert armée proposent au moins une méthode estimée à 10 jours maximum. Pour le chauffe-mains brun et blanc, aucune méthode sous 10 jours n'est proposée vers CH/FR. Les autres tailles, coloris, produits et paniers composés restent à contrôler par destination.
+- Aucun test de paiement n'a été entrepris dans cet inventaire. Les ventes restent fermées en production ; la disponibilité à la commande dépend encore du transport, du coût rendu, des documents applicables et du financement CJ.
 
 ## État vérifié le 7 décembre 2026
 - Production au début de cette mise à jour : le déploiement `e0f5874` était READY sur https://sweltr-store-five.vercel.app ; accueil, boutique, catalogue et panier répondaient HTTP 200.
@@ -17,7 +23,7 @@ Mise à jour : 7 décembre 2026
 - Les références enregistrées dans le catalogue doivent être vérifiées en direct : le contrôle de nom du produit, stock, coût et délai fait désormais échouer le devis si une VID ne correspond pas à l’article attendu.
 
 ## Objectif non négociable
-Conserver exactement les sept produits de la collection hiver. Ne pas ajouter de catégories. Ne jamais déclarer un produit prêt à vendre sans référence exacte, variante, stock, frais/délai d'expédition et conformité vérifiés.
+Conserver les huit produits actuellement présents dans la collection hiver. Ne pas ajouter de catégories. Ne jamais déclarer un produit prêt à vendre sans référence exacte, variante, stock, frais/délai d'expédition et conformité vérifiés.
 
 ## État du dépôt et du site
 - Dépôt : https://github.com/kadhino88-oss/sweltr-store
@@ -31,14 +37,15 @@ Conserver exactement les sept produits de la collection hiver. Ne pas ajouter de
 - Une tentative de lecture d'une route de déploiement protégée par Vercel a été refusée par l'authentification du déploiement. Aucun secret n'a été contourné.
 - La route CJ existante exige `x-admin-secret` et ne cherche que dans `product/myProduct/query`. Sans accès autorisé au secret, le stock réel et les VID ne peuvent pas être interrogés à partir de cette route.
 
-## Les sept produits à conserver
+## Les huit produits actuellement au catalogue
 1. `plaid-velours-bulle` — couverture velours à bulles.
 2. `pyjama-plaid` — pyjama-plaid géant.
 3. `bottes-plaid` — chaussons fourrés.
-4. `gants-chauffants` — gants chauffants.
+4. `gants-thermiques-hiver` — gants d’hiver.
 5. `echarpe-chauffante` — écharpe chauffante USB.
 6. `chauffe-mains` — chauffe-mains rechargeable.
 7. `sous-vetements-thermiques` — ensemble haut + pantalon.
+8. `chaussettes-thermiques` — chaussettes d’hiver.
 
 ## Résultats vérifiables des recherches publiques
 
