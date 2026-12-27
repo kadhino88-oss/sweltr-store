@@ -24,11 +24,13 @@ test("CJ order references resolve to Stripe sessions and reject non-SWELTR order
   assert.match(checkout, /cjOrderNumber: getCjOrderNumber\(session\.id\)/);
 });
 
-test("valid CJ events are acknowledged quickly and persist idempotent tracking metadata", () => {
+test("valid CJ events are acknowledged only after tracking metadata is persisted", () => {
   const route = read("app/api/webhooks/cj/route.ts");
   const helper = read("lib/cj-webhook.ts");
   const success = read("app/succes/page.tsx");
-  assert.match(route, /after\(async \(\) =>/);
+  assert.match(route, /await persistOrderUpdate\(event\.orderNumber, sessionId, event\.messageId, event\)/);
+  assert.doesNotMatch(route, /after\(async \(\) =>/);
+  assert.match(route, /return response\(502\)/);
   assert.match(route, /session\.metadata\?\.cjOrderNumber !== orderNumber/);
   assert.match(route, /session\.metadata\?\.cjLastMessageId === messageId/);
   assert.match(route, /stripe\.checkout\.sessions\.update\(sessionId, \{ metadata \}\)/);

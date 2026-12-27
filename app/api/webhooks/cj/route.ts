@@ -1,4 +1,4 @@
-import { after, NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { findCjOrderByOrderNumber, getStripeSessionIdFromCjOrderNumber } from "@/lib/cj";
 import { getCjTrackingStatusLabel, getSafeTrackingUrl, parseCjOrderUpdate, verifyCjWebhookSignature } from "@/lib/cj-webhook";
 import { getStripeClient, getStripeErrorDetails } from "@/lib/stripe";
@@ -93,15 +93,14 @@ export async function POST(req: NextRequest) {
   const sessionId = getStripeSessionIdFromCjOrderNumber(event.orderNumber);
   if (!sessionId) return response(200);
 
-  after(async () => {
-    try {
-      await persistOrderUpdate(event.orderNumber, sessionId, event.messageId, event);
-    } catch (error: unknown) {
-      // The success page also reads the current CJ order directly, so a
-      // temporary Stripe metadata write failure cannot hide the live tracking.
-      console.error("Mise à jour différée du suivi CJ impossible :", getStripeErrorDetails(error));
-    }
-  });
+  try {
+    // Acknowledge CJ only after the update is durable. If Stripe is unavailable,
+    // a non-2xx response keeps the failure visible to the sender and operators.
+    await persistOrderUpdate(event.orderNumber, sessionId, event.messageId, event);
+  } catch (error: unknown) {
+    console.error("Enregistrement du suivi CJ impossible :", getStripeErrorDetails(error));
+    return response(502);
+  }
 
   return response(200);
 }
