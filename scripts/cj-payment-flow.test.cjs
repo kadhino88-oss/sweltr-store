@@ -76,7 +76,9 @@ test("CJ blocks incomplete parent orders and checks the exact supplier amount be
 test("CJ marks sandbox orders explicitly and blocks real payment until validated", () => {
   const cj = read("lib/cj.ts");
   assert.match(cj, /options\.isSandbox \? \{ isSandbox: 1 \} : \{\}/);
-  assert.match(cj, /!options\.isSandbox && process\.env\.CJ_PAYMENT_FLOW_VALIDATED !== "true"/);
+  assert.match(cj, /!options\.isSandbox && \(/);
+  assert.match(cj, /process\.env\.CJ_PAYMENT_FLOW_VALIDATED !== "true"/);
+  assert.match(cj, /process\.env\.ORDER_PIPELINE_VALIDATED !== "true"/);
   assert.match(cj, /shopping\/sandbox\/simulatePay/);
   assert.match(cj, /shopping\/pay\/payBalanceV2/);
 });

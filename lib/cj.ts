@@ -603,9 +603,12 @@ export async function payCjOrder(shipmentOrderId: string, payId?: string, option
   // Safety gate: createOrderV2 alone is not the complete CJ fulfillment/payment flow.
   // Do not allow a real balance debit until the full CJ flow has been implemented
   // and verified against a real test order and the returned parent/payment IDs.
-  if (!options.isSandbox && process.env.CJ_PAYMENT_FLOW_VALIDATED !== "true") {
+  if (!options.isSandbox && (
+    process.env.CJ_PAYMENT_FLOW_VALIDATED !== "true"
+    || process.env.ORDER_PIPELINE_VALIDATED !== "true"
+  )) {
     throw new Error(
-      "Paiement automatique CJ bloqué : définir CJ_PAYMENT_FLOW_VALIDATED=true uniquement après validation complète du flux CJ."
+      "Paiement automatique CJ bloqué : pipeline transactionnel et flux fournisseur non validés."
     );
   }
 

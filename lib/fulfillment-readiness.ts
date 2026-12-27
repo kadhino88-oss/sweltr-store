@@ -4,6 +4,7 @@ export function isStoreFulfillmentReady(env: NodeJS.ProcessEnv = process.env) {
 }
 
 export function isCjAutoPaymentReady(env: NodeJS.ProcessEnv = process.env) {
-  return env.CJ_AUTO_PAY === "true"
+  return env.ORDER_PIPELINE_VALIDATED === "true"
+    && env.CJ_AUTO_PAY === "true"
     && env.CJ_PAYMENT_FLOW_VALIDATED === "true";
 }
