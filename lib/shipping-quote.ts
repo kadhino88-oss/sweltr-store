@@ -32,7 +32,7 @@ async function usdToChfRate() {
   return rate;
 }
 
-export async function getStoreShippingDiagnostics(items: StoreOrderLine[], country: string, requestedLogisticName?: string): Promise<StoreShippingDiagnostics> {
+export async function getStoreShippingDiagnostics(items: StoreOrderLine[], country: string, requestedLogisticName?: string, postalCode?: string): Promise<StoreShippingDiagnostics> {
   if (!/^[A-Z]{2}$/.test(country)) throw new Error("Choisis un pays de livraison valide.");
   const supplierItems = storeOrderItems(items);
   if (!supplierItems.length) throw new Error("Les articles du panier ne sont pas associés à une variante disponible.");
@@ -46,7 +46,7 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
   }
 
   const productCostUsd = supplierItems.reduce((sum, line) => sum + variants.get(line.vid)!.costUsd * line.quantity, 0);
-  const rates = await getEligibleShippingOptions(country, supplierItems);
+  const rates = await getEligibleShippingOptions(country, supplierItems, postalCode);
   const shipping = requestedLogisticName ? rates.find((option) => option.logisticName === requestedLogisticName) : rates[0];
   if (!shipping) throw new Error("Aucun transporteur n’est actuellement disponible pour cette destination.");
   const [exchangeRate, cjBalance] = await Promise.all([usdToChfRate(), getCjBalance()]);
@@ -72,8 +72,8 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
   };
 }
 
-export async function createStoreShippingQuote(items: StoreOrderLine[], country: string, requestedLogisticName?: string): Promise<StoreShippingQuote> {
-  const diagnostics = await getStoreShippingDiagnostics(items, country, requestedLogisticName);
+export async function createStoreShippingQuote(items: StoreOrderLine[], country: string, requestedLogisticName?: string, postalCode?: string): Promise<StoreShippingQuote> {
+  const diagnostics = await getStoreShippingDiagnostics(items, country, requestedLogisticName, postalCode);
   if (diagnostics.productCostCents >= storeOrderTotalCents(items)) {
     throw new Error("Cette sélection ne peut pas être commandée pour le prix affiché. Contacte-nous pour une vérification.");
   }

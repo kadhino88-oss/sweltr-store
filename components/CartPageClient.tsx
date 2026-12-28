@@ -12,6 +12,7 @@ import { WINTER_PRODUCTS } from "@/lib/winter-products";
 import { formatPrice } from "@/lib/format";
 import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import KitCompositionImage from "@/components/KitCompositionImage";
+import { normalizePostalCode } from "@/lib/postal-code";
 
 type CartDisplayItem = {
   id: string;
@@ -34,7 +35,9 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
   const [customerEmail, setCustomerEmail] = useState("");
   const checkoutRequestId = useRef("");
   const [countryCode, setCountryCode] = useState("CH");
-  const [quote, setQuote] = useState<{ countryCode: string; itemsKey: string; shippingAmountCents: number; minDays: number; maxDays: number } | null>(null);
+  const [postalCode, setPostalCode] = useState("");
+  const normalizedPostalCode = normalizePostalCode(countryCode, postalCode);
+  const [quote, setQuote] = useState<{ countryCode: string; postalCode: string; itemsKey: string; shippingAmountCents: number; minDays: number; maxDays: number } | null>(null);
   const details = useMemo<CartDisplayItem[]>(() => items.flatMap<CartDisplayItem>((item) => {
     if (item.tierId) {
       const tier = TIERS.find((candidate) => candidate.id === item.tierId);
@@ -54,10 +57,11 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
   useEffect(() => {
     setQuote(null);
     checkoutRequestId.current = "";
-  }, [itemsKey, countryCode, customerEmail]);
+  }, [itemsKey, countryCode, postalCode, customerEmail]);
 
   async function calculateShipping() {
     if (!salesReady) return;
+    if (!normalizedPostalCode) { setError("Saisis un code postal valide pour calculer la livraison."); return; }
     setQuoting(true);
     setError("");
     setQuote(null);
@@ -65,11 +69,11 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
       const response = await fetch("/api/shipping-quote", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: orderItems, countryCode }),
+        body: JSON.stringify({ items: orderItems, countryCode, postalCode: normalizedPostalCode }),
       });
       const result = await response.json();
       if (!response.ok || !Number.isInteger(result.shippingAmountCents) || !Number.isInteger(result.minDays) || !Number.isInteger(result.maxDays)) throw new Error(result.error || "Le tarif de livraison n’a pas pu être calculé.");
-      setQuote({ countryCode, itemsKey, shippingAmountCents: result.shippingAmountCents, minDays: result.minDays, maxDays: result.maxDays });
+      setQuote({ countryCode, postalCode: normalizedPostalCode, itemsKey, shippingAmountCents: result.shippingAmountCents, minDays: result.minDays, maxDays: result.maxDays });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Aucun mode de livraison conforme n’est disponible pour cette destination.");
     } finally { setQuoting(false); }
@@ -82,7 +86,7 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
       setError("Saisis une adresse e-mail valide pour recevoir ton reçu de paiement.");
       return;
     }
-    if (!quote || quote.countryCode !== countryCode || quote.itemsKey !== itemsKey) {
+    if (!quote || quote.countryCode !== countryCode || quote.postalCode !== normalizedPostalCode || quote.itemsKey !== itemsKey) {
       setError("Calcule les frais de livraison avant de poursuivre.");
       return;
     }
@@ -93,7 +97,7 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
       const response = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ items: orderItems, countryCode, customerEmail: normalizedEmail, checkoutRequestId: checkoutRequestId.current }),
+        body: JSON.stringify({ items: orderItems, countryCode, postalCode: normalizedPostalCode, customerEmail: normalizedEmail, checkoutRequestId: checkoutRequestId.current }),
       });
       const result = await response.json();
       if (!response.ok || typeof result.url !== "string") throw new Error(result.error || "Le paiement est momentanément indisponible.");
@@ -159,12 +163,14 @@ export default function CartPageClient({ salesReady }: { salesReady: boolean }) 
               <select id="shipping-country" value={countryCode} onChange={(event) => setCountryCode(event.target.value)} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200">
                 {countries.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
               </select>
+              <label htmlFor="shipping-postal-code" className="mt-4 block text-sm font-semibold">Code postal de livraison</label>
+              <input id="shipping-postal-code" type="text" autoComplete="postal-code" maxLength={12} required value={postalCode} onChange={(event) => setPostalCode(event.target.value)} placeholder={countryCode === "CH" ? "1201" : countryCode === "FR" ? "75001" : countryCode === "US" ? "10001" : countryCode === "CA" ? "H2X 1Y4" : "Code postal"} className="mt-2 min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200" />
               <button type="button" onClick={calculateShipping} disabled={quoting || !salesReady || !ready || details.length === 0} className="mt-3 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-xs font-bold transition hover:border-amber-500 hover:bg-amber-50 disabled:cursor-not-allowed disabled:opacity-50">
                 {quoting && <Loader2 size={14} className="animate-spin"/>}{quoting ? "Calcul des frais…" : salesReady ? "Calculer livraison et disponibilité" : "Commandes en ligne indisponibles"}
               </button>
               <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm"><span className="text-slate-600">Sous-total</span><span className="font-bold">{formatPrice(subtotal)}</span></div>
               {quote && <><div className="mt-3 flex items-center justify-between gap-3 text-sm"><span className="text-slate-600">Livraison calculée</span><span className="font-bold">{formatPrice(quote.shippingAmountCents / 100)}</span></div><p className="mt-2 text-xs leading-5 text-slate-500">Mode disponible · délai indicatif de {quote.minDays} à {quote.maxDays} jours selon la destination.</p></>}
-              <button type="button" onClick={checkout} disabled={loading || !ready || details.length === 0 || !quote || quote.countryCode !== countryCode || quote.itemsKey !== itemsKey} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="button" onClick={checkout} disabled={loading || !ready || details.length === 0 || !quote || quote.countryCode !== countryCode || quote.postalCode !== normalizedPostalCode || quote.itemsKey !== itemsKey} className="mt-5 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 disabled:cursor-not-allowed disabled:opacity-60">
                 {loading && <Loader2 size={16} className="animate-spin"/>}{loading ? "Ouverture du paiement…" : "Continuer vers le paiement"}
               </button>
               {error && <p role="alert" className="mt-3 rounded-xl bg-red-50 p-3 text-sm leading-5 text-red-800">{error}</p>}

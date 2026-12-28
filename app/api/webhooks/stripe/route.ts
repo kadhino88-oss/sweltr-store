@@ -4,6 +4,7 @@ import { handleStripeEvent, type StripeIntakeDependencies } from "@/lib/stripe-e
 import { acceptAuthorizedCheckout } from "@/lib/order-outbox";
 import { getCaptureBeforeMs } from "@/lib/stripe-capture-deadline";
 import { getOrderStore } from "@/lib/postgres-runtime";
+import { normalizePostalCode } from "@/lib/postal-code";
 
 export const runtime = "nodejs";
 
@@ -28,6 +29,13 @@ export async function POST(req: NextRequest) {
         currency: session.currency,
         cartSnapshot: session.metadata?.cartItems ?? null,
         logisticName: session.metadata?.logisticName ?? null,
+        quotedPostalCode: session.metadata?.shippingPostalCode ?? null,
+        shippingPostalCode: normalizePostalCode(
+          session.collected_information?.shipping_details?.address?.country ?? "",
+          session.collected_information?.shipping_details?.address?.postal_code,
+        ),
+        destinationCountry: session.metadata?.destinationCountry ?? null,
+        shippingCountry: session.collected_information?.shipping_details?.address?.country ?? null,
       };
     },
     loadIntent: async (id) => {

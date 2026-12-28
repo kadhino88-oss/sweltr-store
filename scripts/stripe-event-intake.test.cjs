@@ -16,7 +16,8 @@ function fixture(overrides = {}) {
   const dependencies = {
     verify: () => ({ id: "evt_test123", type: "checkout.session.completed", data: { object: { id: "cs_test_123" } } }),
     loadSession: async () => ({ id: "cs_test_123", orderType: "store-cart", paymentIntentId: "pi_test_123",
-      amountCents: 3699, currency: "chf", cartSnapshot: "solo:1", logisticName: "CJPacket Ordinary" }),
+      amountCents: 3699, currency: "chf", cartSnapshot: "solo:1", logisticName: "CJPacket Ordinary",
+      destinationCountry: "CH", shippingCountry: "CH", quotedPostalCode: "1201", shippingPostalCode: "1201" }),
     loadIntent: async () => ({ status: "requires_capture", amountCents: 3699, currency: "chf",
       amountCapturable: 3699, captureBefore: Date.now() + 600000 }),
     accept: async (...args) => { calls.push(args); },
@@ -51,4 +52,14 @@ test("invalid signature, unrelated event, unavailable store and unauthorized car
 test("transaction failure is retried by Stripe and no acknowledgement is sent", async () => {
   const x = fixture({ accept: async () => { throw new Error("commit failed"); } });
   assert.equal((await handleStripeEvent("{}", "valid", x.dependencies)).status, 503);
+});
+
+test("changed postal destination never queues a supplier order", async () => {
+  const x = fixture({ loadSession: async () => ({
+    id: "cs_test_123", orderType: "store-cart", paymentIntentId: "pi_test_123",
+    amountCents: 3699, currency: "chf", cartSnapshot: "solo:1", logisticName: "CJPacket Ordinary",
+    destinationCountry: "CH", shippingCountry: "CH", quotedPostalCode: "1201", shippingPostalCode: "8001",
+  }) });
+  assert.equal((await handleStripeEvent("{}", "valid", x.dependencies)).status, 503);
+  assert.equal(x.calls.length, 0);
 });

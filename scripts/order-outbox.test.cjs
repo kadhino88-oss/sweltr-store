@@ -9,8 +9,8 @@ const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleObject = { exports: {} };
 vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports });
-const { acceptAuthorizedCheckout, recordCheckoutQuote, bindCheckoutSession, recordSupplierPaymentReference, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
-const proof = { paymentIntentId: "pi_test_123", amountCents: 3699, currency: "chf", cartSnapshot: "[]",
+const { acceptAuthorizedCheckout, findCheckoutAttempt, recordCheckoutQuote, bindCheckoutSession, recordSupplierPaymentReference, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
+const proof = { paymentIntentId: "pi_test_123", amountCents: 3699, currency: "chf", cartSnapshot: "[]", postalCode: "1201",
   logisticName: "CJPacket Ordinary", captureBefore: Date.now() + 600000 };
 
 function fakeStore(handler) {
@@ -65,20 +65,44 @@ test("same signed Stripe event replay does not require a fresh quote or enqueue 
   assert.equal(db.queries.length, 1);
 });
 
+test("post-authorization intake follows the verified card deadline rather than pre-Stripe quote TTL", () => {
+  const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "utf8");
+  assert.match(source, /to_timestamp\(\$7\/1000\.0\)>now\(\)\+interval '1 minute'/);
+  assert.doesNotMatch(source, /quoted_at>now\(\)-interval '15 minutes'/);
+});
+
 test("checkout quote replay must match the first server-side quote", async () => {
-  const quote = { requestId: "00000000-0000-4000-8000-000000000001", amountCents: 3699,
+  const quote = { requestId: "00000000-0000-4000-8000-000000000001", amountCents: 3699, itemsAmountCents: 2999,
     supplierUsdCents: 900, usdToChf: 0.9, cartSnapshot: "[]", skuSnapshot: "[]",
-    destinationCountry: "CH", logisticName: "CJPacket Ordinary", quotedAt: Date.now() };
+    destinationCountry: "CH", postalCode: "1201", customerEmailSha256: "a".repeat(64),
+    logisticName: "CJPacket Ordinary", quotedAt: Date.now() };
   const db = fakeStore((sql) => sql.includes("SELECT request_id FROM checkout_quotes")
     ? { rows: [{ request_id: quote.requestId }] } : { rows: [] });
   await recordCheckoutQuote(db.store, quote);
   assert.equal(db.commits, 1);
+  assert.match(db.queries[0].sql, /customer_email_sha256/);
+  assert.match(db.queries[0].sql, /postal_code/);
+  assert.equal(db.queries[0].values[3], quote.customerEmailSha256);
+  assert.equal(db.queries[0].values[9], quote.postalCode);
   const mismatch = fakeStore(() => ({ rows: [] }));
   await assert.rejects(recordCheckoutQuote(mismatch.store, { ...quote, amountCents: 9999 }), /differs/);
   assert.equal(mismatch.commits, 0);
   const bound = fakeStore(() => ({ rows: [{ request_id: quote.requestId }] }));
   await bindCheckoutSession(bound.store, quote.requestId, "cs_test_123");
   assert.equal(bound.commits, 1);
+});
+
+test("existing checkout intent is found before supplier pricing, divergent intent fails closed", async () => {
+  const found = fakeStore((sql) => sql.includes("AND cart_snapshot=")
+    ? { rows: [{ stripe_session_id: "cs_test_123", quoted_at_ms: "100000" }] } : { rows: [] });
+  assert.equal((await findCheckoutAttempt(found.store, "00000000-0000-4000-8000-000000000001", "[]", "[]", 2999, "CH", "1201", "a".repeat(64))).sessionId, "cs_test_123");
+  assert.equal(found.queries.length, 1);
+  assert.match(found.queries[0].sql, /customer_email_sha256=\$7/);
+  assert.match(found.queries[0].sql, /postal_code=\$6/);
+  const changed = fakeStore((sql) => sql.includes("SELECT request_id FROM checkout_quotes")
+    ? { rows: [{ request_id: "00000000-0000-4000-8000-000000000001" }] } : { rows: [] });
+  await assert.rejects(findCheckoutAttempt(changed.store, "00000000-0000-4000-8000-000000000001", "other", "[]", 2999, "CH", "1201", "a".repeat(64)));
+  assert.equal(changed.queries.length, 2);
 });
 
 test("supplier parent payment reference requires the exact approved USD cost", async () => {
@@ -96,11 +120,18 @@ test("supplier parent payment reference requires the exact approved USD cost", a
 test("checkout persists a server quote and binds the Stripe session before returning its URL", () => {
   const checkout = fs.readFileSync(path.join(__dirname, "../app/api/checkout/route.ts"), "utf8");
   assert.match(checkout, /const store = getOrderStore\(\)/);
+  const prior = checkout.indexOf("await findCheckoutAttempt(store");
   const quote = checkout.indexOf("await recordCheckoutQuote(store");
   const create = checkout.indexOf("stripe.checkout.sessions.create(");
   const bind = checkout.indexOf("await bindCheckoutSession(store");
-  const respond = checkout.indexOf("return NextResponse.json({ url: session.url }");
-  assert.ok(quote >= 0 && quote < create && create < bind && bind < respond);
+  const respond = checkout.lastIndexOf("return NextResponse.json({ url: session.url }");
+  assert.ok(prior >= 0 && prior < quote && quote < create && create < bind && bind < respond);
+  assert.match(checkout, /integration_identifier: `sweltr-nextjs-\$\{suppliedRequestId\.replace/);
+  assert.doesNotMatch(checkout, /randomBytes/);
+  assert.match(checkout, /stripe\.checkout\.sessions\.retrieve\(prior\.sessionId\)/);
+  assert.match(checkout, /CHECKOUT_RECONCILIATION_REQUIRED/);
+  assert.match(checkout, /CHECKOUT_INTENT_CHANGED/);
+  assert.match(checkout, /expires_at: Math\.floor\(Date\.now\(\) \/ 1000\) \+ 31 \* 60/);
 });
 
 test("job claim uses row locking and a finite lease", async () => {

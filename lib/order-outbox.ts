@@ -10,37 +10,63 @@ export type OrderAction = "reconcile_cj" | "create_cj" | "pay_cj" | "capture_str
 export type LeasedJob = { id: number; stripe_session_id: string; action: OrderAction; lease_token: string };
 
 export type CheckoutQuoteInput = {
-  requestId: string; amountCents: number; supplierUsdCents: number; usdToChf: number;
-  cartSnapshot: string; skuSnapshot: string; destinationCountry: string;
+  requestId: string; amountCents: number; itemsAmountCents: number; supplierUsdCents: number; usdToChf: number;
+  cartSnapshot: string; skuSnapshot: string; destinationCountry: string; postalCode: string; customerEmailSha256: string;
   logisticName: string; quotedAt: number;
 };
 export type AuthorizedCheckout = {
   paymentIntentId: string; amountCents: number; currency: string;
-  cartSnapshot: string; logisticName: string; captureBefore: number;
+  cartSnapshot: string; logisticName: string; postalCode: string; captureBefore: number;
 };
+export class CheckoutIntentConflictError extends Error {}
+
+export async function findCheckoutAttempt(store: SqlStore, requestId: string, cartSnapshot: string,
+  skuSnapshot: string, itemsAmountCents: number, destinationCountry: string, postalCode: string, customerEmailSha256: string): Promise<{
+    sessionId: string | null; quotedAt: number;
+  } | null> {
+  return store.transaction(async (tx) => {
+    const existing = await tx.query<{ stripe_session_id: string | null; quoted_at_ms: string }>(
+      `SELECT stripe_session_id,EXTRACT(EPOCH FROM quoted_at)*1000 AS quoted_at_ms
+       FROM checkout_quotes WHERE request_id=$1 AND cart_snapshot=$2::jsonb
+       AND sku_snapshot=$3::jsonb AND items_amount_cents=$4 AND destination_country=$5
+       AND postal_code=$6 AND customer_email_sha256=$7`,
+      [requestId, cartSnapshot, skuSnapshot, itemsAmountCents, destinationCountry, postalCode, customerEmailSha256],
+    );
+    if (existing.rows[0]) return { sessionId: existing.rows[0].stripe_session_id,
+      quotedAt: Number(existing.rows[0].quoted_at_ms) };
+    const used = await tx.query<{ request_id: string }>(
+      `SELECT request_id FROM checkout_quotes WHERE request_id=$1`, [requestId],
+    );
+    if (used.rows.length) throw new CheckoutIntentConflictError("Checkout request intent changed");
+    return null;
+  });
+}
 
 export async function recordCheckoutQuote(store: SqlStore, quote: CheckoutQuoteInput): Promise<void> {
   if (!/^[0-9a-f-]{36}$/i.test(quote.requestId) || !Number.isSafeInteger(quote.amountCents)
+    || !Number.isSafeInteger(quote.itemsAmountCents) || quote.itemsAmountCents <= 0
     || quote.amountCents <= 0 || !Number.isSafeInteger(quote.supplierUsdCents)
     || quote.supplierUsdCents < 0 || !Number.isFinite(quote.usdToChf) || quote.usdToChf <= 0
-    || !/^[A-Z]{2}$/.test(quote.destinationCountry) || !quote.logisticName
+    || !/^[A-Z]{2}$/.test(quote.destinationCountry) || !quote.postalCode
+    || !/^[0-9a-f]{64}$/.test(quote.customerEmailSha256) || !quote.logisticName
     || !Number.isFinite(quote.quotedAt)) throw new Error("Invalid server quote");
   await store.transaction(async (tx) => {
     await tx.query(
-      `INSERT INTO checkout_quotes(request_id,currency,customer_amount_cents,supplier_usd_cents,usd_to_chf,
-       cart_snapshot,sku_snapshot,destination_country,logistic_name,quoted_at)
-       VALUES($1,'chf',$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,to_timestamp($9/1000.0))
+      `INSERT INTO checkout_quotes(request_id,currency,customer_amount_cents,items_amount_cents,customer_email_sha256,supplier_usd_cents,usd_to_chf,
+       cart_snapshot,sku_snapshot,destination_country,postal_code,logistic_name,quoted_at)
+       VALUES($1,'chf',$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,to_timestamp($12/1000.0))
        ON CONFLICT (request_id) DO NOTHING`,
-      [quote.requestId, quote.amountCents, quote.supplierUsdCents, quote.usdToChf,
-        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.logisticName, quote.quotedAt],
+      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf,
+        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.postalCode, quote.logisticName, quote.quotedAt],
     );
     const match = await tx.query<{ request_id: string }>(
       `SELECT request_id FROM checkout_quotes WHERE request_id=$1 AND currency='chf'
-       AND customer_amount_cents=$2 AND supplier_usd_cents=$3 AND usd_to_chf=$4
-       AND cart_snapshot=$5::jsonb AND sku_snapshot=$6::jsonb AND destination_country=$7
-       AND logistic_name=$8 AND quoted_at=to_timestamp($9/1000.0) FOR UPDATE`,
-      [quote.requestId, quote.amountCents, quote.supplierUsdCents, quote.usdToChf,
-        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.logisticName, quote.quotedAt],
+       AND customer_amount_cents=$2 AND items_amount_cents=$3 AND customer_email_sha256=$4
+       AND supplier_usd_cents=$5 AND usd_to_chf=$6
+       AND cart_snapshot=$7::jsonb AND sku_snapshot=$8::jsonb AND destination_country=$9
+       AND postal_code=$10 AND logistic_name=$11 AND quoted_at=to_timestamp($12/1000.0) FOR UPDATE`,
+      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf,
+        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.postalCode, quote.logisticName, quote.quotedAt],
     );
     if (!match.rows.length) throw new Error("Checkout replay differs from immutable quote");
   });
@@ -98,11 +124,11 @@ export async function acceptAuthorizedCheckout(store: SqlStore, eventId: string,
       `UPDATE checkout_quotes SET stripe_payment_intent_id=$2,capture_before=to_timestamp($7/1000.0)
        WHERE stripe_session_id=$1 AND (stripe_payment_intent_id IS NULL OR stripe_payment_intent_id=$2)
        AND (capture_before IS NULL OR capture_before=to_timestamp($7/1000.0))
-       AND currency=$3 AND customer_amount_cents=$4 AND cart_snapshot=$5::jsonb AND logistic_name=$6
-       AND quoted_at>now()-interval '15 minutes' AND to_timestamp($7/1000.0)>now()+interval '1 minute'
+       AND currency=$3 AND customer_amount_cents=$4 AND cart_snapshot=$5::jsonb AND logistic_name=$6 AND postal_code=$8
+       AND stripe_session_id IS NOT NULL AND to_timestamp($7/1000.0)>now()+interval '1 minute'
        RETURNING request_id`,
       [sessionId, proof.paymentIntentId, proof.currency, proof.amountCents,
-        proof.cartSnapshot, proof.logisticName, proof.captureBefore],
+        proof.cartSnapshot, proof.logisticName, proof.captureBefore, proof.postalCode],
     );
     if (!quote.rows.length) throw new Error("Authorized checkout differs from immutable quote");
     const orderNumber = `SWELTR-${sessionId}`;

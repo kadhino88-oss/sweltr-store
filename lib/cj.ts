@@ -191,9 +191,18 @@ export function maxDeliveryDaysForCountry(countryCode: string): number {
     : MAX_EXTENDED_DELIVERY_DAYS;
 }
 
+export function physicalCjChinaStock(inventories: Array<Record<string, unknown>>): number {
+  return inventories.reduce((total, row) => {
+    if (row.countryCode !== "CN") return total;
+    const quantity = Number(row.cjInventory);
+    return total + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 0);
+  }, 0);
+}
+
 export async function getEligibleShippingOptions(
   destinationCountryCode: string,
   products: CjLineItem[],
+  postalCode?: string,
 ): Promise<EligibleCjFreight[]> {
   const token = await getAccessToken();
   const res = await fetchCj(CJ_API_BASE_URL + "/logistic/freightCalculate", {
@@ -202,6 +211,7 @@ export async function getEligibleShippingOptions(
     body: JSON.stringify({
       startCountryCode: "CN",
       endCountryCode: destinationCountryCode,
+      ...(postalCode ? { zip: postalCode } : {}),
       products: products.map(({ vid, quantity }) => ({ vid, quantity })),
     }),
     cache: "no-store",
@@ -264,7 +274,7 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   if (!productResult.result || !expectedName.test(productName)) throw new Error("La référence choisie ne correspond pas au produit attendu.");
   const costUsd = Number(result.data.variantSellPrice);
   const inventories = Array.isArray(result.data.inventories) ? result.data.inventories as Array<Record<string, unknown>> : [];
-  const availableQuantity = inventories.reduce((total, row) => total + Math.max(0, Number(row.totalInventory) || 0), 0);
+  const availableQuantity = physicalCjChinaStock(inventories);
   if (!Number.isFinite(costUsd) || costUsd <= 0) throw new Error("Prix d’achat temporairement indisponible.");
   return { costUsd, availableQuantity };
 }
