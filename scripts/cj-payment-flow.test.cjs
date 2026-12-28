@@ -38,7 +38,8 @@ test("success page confirms only a captured card payment and a provider-paid ord
 
 test("webhook has no supplier side effects and needs a real store", () => {
   const webhook = read("app/api/webhooks/stripe/route.ts");
-  assert.match(webhook, /function getOrderStore\(\): SqlStore \| null \{ return null; \}/);
+  assert.match(webhook, /getOrderStore\(\)/);
+  assert.match(read("lib/postgres-runtime.ts"), /ORDER_PIPELINE_VALIDATED !== "true"/);
   assert.match(webhook, /ORDER_PIPELINE_VALIDATED === "true"/);
   assert.doesNotMatch(webhook, /payBalanceV2|payCjOrder|createCjOrder/);
 });

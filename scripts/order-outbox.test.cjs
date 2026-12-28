@@ -95,7 +95,7 @@ test("supplier parent payment reference requires the exact approved USD cost", a
 
 test("checkout persists a server quote and binds the Stripe session before returning its URL", () => {
   const checkout = fs.readFileSync(path.join(__dirname, "../app/api/checkout/route.ts"), "utf8");
-  assert.match(checkout, /function getCheckoutStore\(\): SqlStore \| null \{ return null; \}/);
+  assert.match(checkout, /const store = getOrderStore\(\)/);
   const quote = checkout.indexOf("await recordCheckoutQuote(store");
   const create = checkout.indexOf("stripe.checkout.sessions.create(");
   const bind = checkout.indexOf("await bindCheckoutSession(store");

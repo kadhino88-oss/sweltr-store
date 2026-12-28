@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStripeClient } from "@/lib/stripe";
 import { handleStripeEvent, type StripeIntakeDependencies } from "@/lib/stripe-event-intake";
-import { acceptAuthorizedCheckout, type SqlStore } from "@/lib/order-outbox";
+import { acceptAuthorizedCheckout } from "@/lib/order-outbox";
+import { getCaptureBeforeMs } from "@/lib/stripe-capture-deadline";
+import { getOrderStore } from "@/lib/postgres-runtime";
 
 export const runtime = "nodejs";
-
-// No production Postgres adapter is configured yet. Never acknowledge an
-// authorized purchase without a committed order and outbox record.
-function getOrderStore(): SqlStore | null { return null; }
 
 export async function POST(req: NextRequest) {
   const stripe = getStripeClient();
@@ -34,11 +32,13 @@ export async function POST(req: NextRequest) {
     },
     loadIntent: async (id) => {
       if (!stripe) throw new Error("Stripe unavailable");
-      const intent = await stripe.paymentIntents.retrieve(id);
-      // This Stripe client path does not yet expose a verified capture deadline.
-      // A missing deadline refuses the event instead of guessing one.
+      const intent = await stripe.paymentIntents.retrieve(id, { expand: ["latest_charge"] });
+      const charge = intent.latest_charge && typeof intent.latest_charge !== "string"
+        ? intent.latest_charge : null;
+      // Stripe returns capture_before in Unix seconds on the authorized card charge.
       return { status: intent.status, amountCents: intent.amount, currency: intent.currency,
-        amountCapturable: intent.amount_capturable, captureBefore: null };
+        amountCapturable: intent.amount_capturable,
+        captureBefore: getCaptureBeforeMs(charge) };
     },
     accept: async (eventId, sessionId, proof) => {
       if (!store) throw new Error("Transactional order store unavailable");

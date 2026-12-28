@@ -6,11 +6,8 @@ import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
 import { getCjOrderNumber } from "@/lib/cj";
 import { randomBytes } from "node:crypto";
-import { bindCheckoutSession, recordCheckoutQuote, type SqlStore } from "@/lib/order-outbox";
-
-// A database adapter has not been connected. Checkout remains closed even if
-// the environment release flags were enabled prematurely.
-function getCheckoutStore(): SqlStore | null { return null; }
+import { bindCheckoutSession, recordCheckoutQuote } from "@/lib/order-outbox";
+import { getOrderStore } from "@/lib/postgres-runtime";
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -61,7 +58,7 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const store = getCheckoutStore();
+  const store = getOrderStore();
   if (!store) return NextResponse.json({ code: "ORDER_STORE_UNAVAILABLE" }, { status: 503 });
 
   const stripe = getStripeClient();
