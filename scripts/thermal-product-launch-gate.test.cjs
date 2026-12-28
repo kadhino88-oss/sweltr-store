@@ -21,8 +21,8 @@ test("live checkout requires sales approval and validated automatic CJ payment",
   assert.match(read("lib/cj.ts"), /process\.env\.ORDER_PIPELINE_VALIDATED !== "true"/);
   assert.match(readiness, /CJ_AUTO_PAY === "true"/);
   assert.match(readiness, /CJ_PAYMENT_FLOW_VALIDATED === "true"/);
-  assert.match(read("app/api/webhooks/stripe/route.ts"), /checkout\.session\.async_payment_succeeded/);
-  assert.match(read("app/api/webhooks/stripe/route.ts"), /isCjOrderPaid/);
+  assert.match(read("lib/stripe-event-intake.ts"), /checkout\.session\.async_payment_succeeded/);
+  assert.match(read("app/api/webhooks/stripe/route.ts"), /acceptAuthorizedCheckout/);
 });
 
 test("sales stay closed when the transactional order pipeline is absent", () => {

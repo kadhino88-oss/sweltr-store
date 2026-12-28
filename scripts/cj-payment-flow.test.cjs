@@ -14,19 +14,13 @@ test("customer checkout is not offered unless CJ balance payment is enabled and 
   assert.match(read("lib/shipping-quote.ts"), /getCjBalance/);
 });
 
-test("card funds are authorized first and captured only after provider payment is confirmed", () => {
+test("card funds are authorized and the webhook only records an order", () => {
   const checkout = read("app/api/checkout/route.ts");
   const webhook = read("app/api/webhooks/stripe/route.ts");
   assert.match(checkout, /allowed_payment_method_types: \["card"\]/);
   assert.match(checkout, /capture_method: "manual"/);
-  assert.match(webhook, /paymentIntents\.cancel\(paymentIntentId/);
-  assert.match(webhook, /amount_to_capture: session\.amount_total/);
-  const providerPaidCheck = webhook.indexOf("!paidOrder || !isCjOrderPaid(paidOrder.orderStatus)");
-  const customerCaptureAfterProvider = webhook.indexOf("await captureCustomerPayment(stripe, session);", providerPaidCheck);
-  assert.ok(providerPaidCheck >= 0, "CJ paid status must be verified");
-  assert.ok(customerCaptureAfterProvider > providerPaidCheck, "customer capture must follow the CJ paid status check");
-  assert.match(webhook, /sweltr-cj-unpaid-/);
-  assert.match(webhook, /error instanceof CjPaymentRejectedError && currentOrder\?\.orderStatus\?\.toUpperCase\(\) === "UNPAID"/);
+  assert.match(webhook, /acceptAuthorizedCheckout\(store, eventId, sessionId\)/);
+  assert.doesNotMatch(webhook, /payCjOrder|createCjOrder|paymentIntents\.capture/);
   assert.match(read("lib/cj.ts"), /class CjPaymentRejectedError extends Error/);
 });
 
@@ -42,18 +36,15 @@ test("success page confirms only a captured card payment and a provider-paid ord
   assert.match(client, /router\.refresh\(\)/);
 });
 
-test("webhook retries ambiguous CJ payment failures instead of acknowledging unpaid fulfillment", () => {
+test("webhook has no supplier side effects and needs a real store", () => {
   const webhook = read("app/api/webhooks/stripe/route.ts");
-  assert.match(webhook, /Paiement fournisseur non confirmé : nouvelle vérification nécessaire/);
-  assert.match(webhook, /currentOrder\?\.orderStatus\?\.toUpperCase\(\) === "UNPAID"/);
-  assert.match(webhook, /sweltr-cj-unpaid-/);
-  assert.match(webhook, /payBalanceV2|payCjOrder/);
-  assert.match(webhook, /statut CJ non confirmé/);
+  assert.match(webhook, /function getOrderStore\(\): SqlStore \| null \{ return null; \}/);
+  assert.match(webhook, /ORDER_PIPELINE_VALIDATED === "true"/);
+  assert.doesNotMatch(webhook, /payBalanceV2|payCjOrder|createCjOrder/);
 });
 
-test("CJ blocks incomplete parent orders and checks the exact supplier amount before payment", () => {
+test("CJ helpers retain validation for a future worker", () => {
   const cj = read("lib/cj.ts");
-  const webhook = read("app/api/webhooks/stripe/route.ts");
   assert.match(cj, /unMatchOrderCodes\?\.length/);
   assert.match(cj, /interceptOrders\?\.length/);
   assert.match(cj, /data\?\.submitSuccess === false/);
@@ -64,13 +55,6 @@ test("CJ blocks incomplete parent orders and checks the exact supplier amount be
   assert.match(cj, /CjOrderPreparationRejectedError/);
   assert.match(cj, /paymentInformation\?\.payableAmount/);
   assert.match(cj, /payableAmountUsd/);
-  const supplierAmountCheck = webhook.indexOf("const supplierAmountCents");
-  const supplierPayments = Array.from(webhook.matchAll(/await payCjOrder\(shipmentOrderId!/g), (match) => match.index);
-  const supplierPayment = supplierPayments.at(-1) ?? -1;
-  assert.ok(supplierAmountCheck >= 0, "exact CJ cost must be checked against the customer's payment");
-  assert.ok(supplierPayment > supplierAmountCheck, "CJ must not be paid before the exact cost check");
-  assert.match(webhook, /supplierAmountCents >= session\.amount_total/);
-  assert.match(webhook, /sweltr-cj-cost-exceeds-sale-/);
 });
 
 test("CJ marks sandbox orders explicitly and blocks real payment until validated", () => {

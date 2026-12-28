@@ -22,7 +22,7 @@ test("CJ receives the checkout email and the customer can keep refreshing shipme
   const webhook = read("app/api/webhooks/stripe/route.ts");
   const success = read("app/succes/page.tsx");
   const client = read("components/SuccessPageClient.tsx");
-  assert.equal((webhook.match(/session\.customer_details\?\.email \|\| session\.customer_email/g) || []).length, 2);
+  assert.match(webhook, /loadSession/);
   assert.match(success, /sessionId=\{sessionId\}/);
   assert.match(client, /status === "confirmed"/);
   assert.match(client, /waitForPayment \? 3000 : 60000/);
