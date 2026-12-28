@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleObject = { exports: {} };
 vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports });
-const { acceptAuthorizedCheckout, claimOrderJob, recordSupplierOrder } = moduleObject.exports;
+const { acceptAuthorizedCheckout, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs } = moduleObject.exports;
 
 function fakeStore(handler) {
   const queries = [];
@@ -28,12 +28,13 @@ function fakeStore(handler) {
 }
 
 test("Stripe event and order are committed with the outbox before acknowledgement", async () => {
-  const db = fakeStore();
+  const db = fakeStore((sql) => sql.includes("SELECT stripe_session_id FROM stripe_events")
+    ? { rows: [{ stripe_session_id: "cs_test_123" }] } : { rows: [] });
   await acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_123");
   assert.equal(db.commits, 1);
-  assert.equal(db.queries.length, 3);
+  assert.equal(db.queries.length, 4);
   assert.match(db.queries[1].sql, /ON CONFLICT \(stripe_event_id\) DO NOTHING/);
-  assert.match(db.queries[2].sql, /ON CONFLICT \(stripe_session_id,action\) DO NOTHING/);
+  assert.match(db.queries[3].sql, /ON CONFLICT \(stripe_session_id,action\) DO NOTHING/);
   const broken = fakeStore((sql) => {
     if (sql.includes("INSERT INTO order_outbox")) throw new Error("database unavailable");
     return { rows: [] };
@@ -42,12 +43,30 @@ test("Stripe event and order are committed with the outbox before acknowledgemen
   assert.equal(broken.commits, 0);
 });
 
+test("a replayed Stripe event cannot be assigned to a different checkout", async () => {
+  const db = fakeStore((sql) => sql.includes("SELECT stripe_session_id FROM stripe_events")
+    ? { rows: [{ stripe_session_id: "cs_test_original" }] } : { rows: [] });
+  await assert.rejects(acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_other"), /different session/);
+  assert.equal(db.commits, 0);
+  assert.equal(db.queries.length, 3);
+});
+
 test("job claim uses row locking and a finite lease", async () => {
   const db = fakeStore(() => ({ rows: [{ id: 1, stripe_session_id: "cs_test_123", action: "reconcile_cj", lease_token: "token" }] }));
   const job = await claimOrderJob(db.store, "token");
   assert.equal(job.action, "reconcile_cj");
   assert.match(db.queries[0].sql, /FOR UPDATE SKIP LOCKED/);
   assert.match(db.queries[0].sql, /leased_until<now\(\)/);
+  assert.match(db.queries[0].sql, /action IN \('reconcile_cj','sync_tracking'\)/);
+});
+
+test("expired supplier writes are quarantined and queued for reconciliation", async () => {
+  const db = fakeStore((sql) => sql.includes("RETURNING stripe_session_id")
+    ? { rows: [{ stripe_session_id: "cs_test_123" }] } : { rows: [] });
+  assert.equal(await quarantineExpiredExternalJobs(db.store), 1);
+  assert.equal(db.commits, 1);
+  assert.match(db.queries[0].sql, /'create_cj','pay_cj','capture_stripe'/);
+  assert.match(db.queries[2].sql, /'reconcile_cj'/);
 });
 
 test("a conflicting supplier order id prevents the payment job from being queued", async () => {

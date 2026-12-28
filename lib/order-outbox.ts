@@ -24,6 +24,10 @@ export async function acceptAuthorizedCheckout(store: SqlStore, eventId: string,
       `INSERT INTO stripe_events(stripe_event_id,stripe_session_id) VALUES ($1,$2)
        ON CONFLICT (stripe_event_id) DO NOTHING`, [eventId, sessionId],
     );
+    const owner = await tx.query<{ stripe_session_id: string }>(
+      `SELECT stripe_session_id FROM stripe_events WHERE stripe_event_id=$1 FOR UPDATE`, [eventId],
+    );
+    if (owner.rows[0]?.stripe_session_id !== sessionId) throw new Error("Stripe event belongs to a different session");
     await tx.query(
       `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'reconcile_cj')
        ON CONFLICT (stripe_session_id,action) DO NOTHING`, [sessionId],
@@ -37,11 +41,38 @@ export async function claimOrderJob(store: SqlStore, leaseToken: string): Promis
     `UPDATE order_outbox SET state='leased', lease_token=$1::uuid,
        leased_until=now()+interval '5 minutes', attempts=attempts+1, updated_at=now()
      WHERE id=(SELECT id FROM order_outbox
-       WHERE state='pending' OR (state='leased' AND leased_until<now())
+       WHERE state='pending' OR (state='leased' AND leased_until<now()
+         AND action IN ('reconcile_cj','sync_tracking'))
        ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
      RETURNING id,stripe_session_id,action,lease_token`, [leaseToken],
   ));
   return result.rows[0] ?? null;
+}
+
+/** External writes with expired leases require observation before any new action. */
+export async function quarantineExpiredExternalJobs(store: SqlStore): Promise<number> {
+  return store.transaction(async (tx) => {
+    const expired = await tx.query<{ stripe_session_id: string }>(
+      `UPDATE order_outbox SET state='blocked',last_error='lease expired; reconciliation required',
+       lease_token=NULL,leased_until=NULL,updated_at=now()
+       WHERE state='leased' AND leased_until<now()
+       AND action IN ('create_cj','pay_cj','capture_stripe')
+       RETURNING stripe_session_id`,
+    );
+    for (const row of expired.rows) {
+      await tx.query(
+        `UPDATE store_orders SET state='reconcile_required',updated_at=now()
+         WHERE stripe_session_id=$1`, [row.stripe_session_id],
+      );
+      await tx.query(
+        `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'reconcile_cj')
+         ON CONFLICT (stripe_session_id,action) DO UPDATE
+         SET state='pending',lease_token=NULL,leased_until=NULL,updated_at=now()
+         WHERE order_outbox.state IN ('done','blocked')`, [row.stripe_session_id],
+      );
+    }
+    return expired.rows.length;
+  });
 }
 
 /** An uncertain supplier response is never retried as a blind create or pay. */
@@ -60,8 +91,9 @@ export async function blockAmbiguousSupplierResult(store: SqlStore, job: LeasedJ
   });
 }
 
-/** Persist the exact CJ identifier before any payment step can be enqueued. */
+/** Persist the exact CJ identifier. Payment is a separate, verified transition. */
 export async function recordSupplierOrder(store: SqlStore, job: LeasedJob, cjOrderId: string): Promise<void> {
+  if (job.action !== "create_cj" && job.action !== "reconcile_cj") throw new Error("Invalid job action");
   if (!cjOrderId) throw new Error("CJ order id missing");
   await store.transaction(async (tx) => {
     const result = await tx.query<{ stripe_session_id: string }>(
@@ -77,9 +109,5 @@ export async function recordSupplierOrder(store: SqlStore, job: LeasedJob, cjOrd
       [job.stripe_session_id, cjOrderId],
     );
     if (!updated.rows.length) throw new Error("Conflicting CJ order id");
-    await tx.query(
-      `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'pay_cj')
-       ON CONFLICT (stripe_session_id,action) DO NOTHING`, [job.stripe_session_id],
-    );
   });
 }
