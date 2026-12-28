@@ -88,6 +88,11 @@ export async function blockAmbiguousSupplierResult(store: SqlStore, job: LeasedJ
       `UPDATE store_orders SET state='reconcile_required',updated_at=now()
        WHERE stripe_session_id=$1`, [job.stripe_session_id],
     );
+    await tx.query(
+      `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'reconcile_cj')
+       ON CONFLICT (stripe_session_id,action) DO UPDATE SET state='pending',updated_at=now()
+       WHERE order_outbox.state IN ('done','blocked')`, [job.stripe_session_id],
+    );
   });
 }
 
