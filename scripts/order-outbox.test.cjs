@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleObject = { exports: {} };
 vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports });
-const { acceptAuthorizedCheckout, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs } = moduleObject.exports;
+const { acceptAuthorizedCheckout, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
 
 function fakeStore(handler) {
   const queries = [];
@@ -67,6 +67,26 @@ test("expired supplier writes are quarantined and queued for reconciliation", as
   assert.equal(db.commits, 1);
   assert.match(db.queries[0].sql, /'create_cj','pay_cj','capture_stripe'/);
   assert.match(db.queries[2].sql, /'reconcile_cj'/);
+});
+
+test("an ambiguous reconciliation becomes terminal and cannot queue itself", async () => {
+  const db = fakeStore(() => ({ rows: [{ id: 1, stripe_session_id: "cs_test_123" }] }));
+  await blockAmbiguousSupplierResult(db.store, {
+    id: 1, stripe_session_id: "cs_test_123", action: "reconcile_cj", lease_token: "00000000-0000-4000-8000-000000000001",
+  }, "uncertain");
+  assert.equal(db.queries.length, 2);
+  assert.doesNotMatch(db.queries.map((x) => x.sql).join("\n"), /INSERT INTO order_outbox/);
+});
+
+test("captured orders cannot regress or schedule payment reconciliation", async () => {
+  const db = fakeStore((sql) => sql.includes("UPDATE order_outbox")
+    ? { rows: [{ id: 1, stripe_session_id: "cs_test_123" }] } : { rows: [] });
+  await blockAmbiguousSupplierResult(db.store, {
+    id: 1, stripe_session_id: "cs_test_123", action: "pay_cj", lease_token: "00000000-0000-4000-8000-000000000001",
+  }, "uncertain");
+  assert.equal(db.queries.length, 2);
+  assert.match(db.queries[1].sql, /state<>'captured'/);
+  assert.doesNotMatch(db.queries.map((x) => x.sql).join("\n"), /INSERT INTO order_outbox/);
 });
 
 test("a conflicting supplier order id prevents the payment job from being queued", async () => {

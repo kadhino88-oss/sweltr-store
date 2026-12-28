@@ -74,15 +74,16 @@ export async function quarantineExpiredExternalJobs(store: SqlStore): Promise<nu
        RETURNING stripe_session_id`,
     );
     for (const row of expired.rows) {
-      await tx.query(
+      const changed = await tx.query<{ stripe_session_id: string }>(
         `UPDATE store_orders SET state='reconcile_required',updated_at=now()
-         WHERE stripe_session_id=$1`, [row.stripe_session_id],
+         WHERE stripe_session_id=$1 AND state<>'captured' RETURNING stripe_session_id`, [row.stripe_session_id],
       );
+      if (!changed.rows.length) continue;
       await tx.query(
         `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'reconcile_cj')
          ON CONFLICT (stripe_session_id,action) DO UPDATE
          SET state='pending',lease_token=NULL,leased_until=NULL,updated_at=now()
-         WHERE order_outbox.state IN ('done','blocked')`, [row.stripe_session_id],
+         WHERE order_outbox.state='done'`, [row.stripe_session_id],
       );
     }
     return expired.rows.length;
@@ -98,14 +99,15 @@ export async function blockAmbiguousSupplierResult(store: SqlStore, job: LeasedJ
       [job.id, job.lease_token, reason.slice(0, 500)],
     );
     if (!result.rows.length) throw new Error("Job lease lost");
-    await tx.query(
+    const changed = await tx.query<{ stripe_session_id: string }>(
       `UPDATE store_orders SET state='reconcile_required',updated_at=now()
-       WHERE stripe_session_id=$1`, [job.stripe_session_id],
+       WHERE stripe_session_id=$1 AND state<>'captured' RETURNING stripe_session_id`, [job.stripe_session_id],
     );
+    if (job.action === "reconcile_cj" || !changed.rows.length) return;
     await tx.query(
       `INSERT INTO order_outbox(stripe_session_id,action) VALUES ($1,'reconcile_cj')
        ON CONFLICT (stripe_session_id,action) DO UPDATE SET state='pending',updated_at=now()
-       WHERE order_outbox.state IN ('done','blocked')`, [job.stripe_session_id],
+       WHERE order_outbox.state='done'`, [job.stripe_session_id],
     );
   });
 }

@@ -307,6 +307,7 @@ export async function findCjOrderByOrderNumber(
   orderNumber: string,
 ): Promise<{
   orderId: string;
+  orderNumber: string;
   orderCode?: string;
   shipmentOrderId?: string;
   trackingNumber?: string;
@@ -384,6 +385,7 @@ export async function findCjOrderByOrderNumber(
 
   return {
     orderId,
+    orderNumber,
     ...(shipmentOrderId ? { shipmentOrderId } : {}),
     ...(trackingNumber ? { trackingNumber } : {}),
     ...(trackingUrl ? { trackingUrl } : {}),
