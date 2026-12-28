@@ -12,7 +12,7 @@
 | 6 | Secrets dans Git | Aucun secret ajouté par cette PR ; scanner l'historique avant publication. |
 | 7 | Autorisation administrateur | Routes admin existantes à auditer avant ouverture. |
 | 8 | Prix côté serveur | Panier normalisé et montants calculés côté serveur ; tests présents. |
-| 9 | Devis fournisseur | Snapshot USD/CHF prévu ; taux daté, coût final et fiscalité par destination restent à prouver. |
+| 9 | Devis fournisseur | Taux USD/CHF daté et non futur enregistré ; coût final, frais et fiscalité par destination restent à prouver. |
 | 10 | Stock physique | Stock CJ CN utilisé ; test usine vs CJ. |
 | 11 | Adresse et ZIP | Code postal transmis au devis CJ et lié au webhook Stripe ; tester l'adresse réelle dans Stripe/CJ par pays. |
 | 12 | Formulaires | Email, UUID et code postal contrôlés ; intention email conservée sous empreinte SHA-256 ; tester toutes variantes et limites de taille. |

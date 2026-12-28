@@ -18,7 +18,7 @@ test("supplier pending is not treated as paid and unknown status fails closed", 
   await assert.rejects(readExactSupplierOrder("SWELTR-cs_test_123", async () => ({ orderId: "CJ-1", orderNumber: "SWELTR-cs_test_other", orderStatus: "PAID" })));
 });
 
-test("financial proof binds session, cart, logistics, currency, quote age and capture expiry", () => {
+test("financial proof binds session, cart, logistics, currency, quote timestamp and capture expiry", () => {
   const now = 100000000;
   const quote = { sessionId: "cs_test_123", currency: "chf", amountCents: 3699, supplierUsdCents: 1000,
     usdToChf: 0.9, quotedAt: now - 1000, cartSnapshot: "solo:1", logisticName: "CJPacket Ordinary" };
@@ -28,7 +28,8 @@ test("financial proof binds session, cart, logistics, currency, quote age and ca
     amountCapturable: 3699, captureBefore: now + 600000 };
   assert.equal(verifyFinancialProof(quote, session, intent, now).supplierAmountCents, 900);
   assert.throws(() => verifyFinancialProof({ ...quote, cartSnapshot: "other" }, session, intent, now));
-  assert.throws(() => verifyFinancialProof({ ...quote, quotedAt: now - 3600000 }, session, intent, now));
+  assert.doesNotThrow(() => verifyFinancialProof({ ...quote, quotedAt: now - 3600000 }, session, intent, now));
+  assert.throws(() => verifyFinancialProof({ ...quote, quotedAt: now + 1000 }, session, intent, now));
   assert.throws(() => verifyFinancialProof(quote, session, { ...intent, captureBefore: null }, now));
   assert.throws(() => verifyFinancialProof(quote, session, { ...intent, currency: "usd" }, now));
 });

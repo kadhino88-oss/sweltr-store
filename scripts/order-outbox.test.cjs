@@ -73,7 +73,7 @@ test("post-authorization intake follows the verified card deadline rather than p
 
 test("checkout quote replay must match the first server-side quote", async () => {
   const quote = { requestId: "00000000-0000-4000-8000-000000000001", amountCents: 3699, itemsAmountCents: 2999,
-    supplierUsdCents: 900, usdToChf: 0.9, cartSnapshot: "[]", skuSnapshot: "[]",
+    supplierUsdCents: 900, usdToChf: 0.9, fxRateDate: new Date().toISOString().slice(0, 10), cartSnapshot: "[]", skuSnapshot: "[]",
     destinationCountry: "CH", postalCode: "1201", customerEmailSha256: "a".repeat(64),
     logisticName: "CJPacket Ordinary", quotedAt: Date.now() };
   const db = fakeStore((sql) => sql.includes("SELECT request_id FROM checkout_quotes")
@@ -83,10 +83,13 @@ test("checkout quote replay must match the first server-side quote", async () =>
   assert.match(db.queries[0].sql, /customer_email_sha256/);
   assert.match(db.queries[0].sql, /postal_code/);
   assert.equal(db.queries[0].values[3], quote.customerEmailSha256);
-  assert.equal(db.queries[0].values[9], quote.postalCode);
+  assert.equal(db.queries[0].values[6], quote.fxRateDate);
+  assert.equal(db.queries[0].values[10], quote.postalCode);
   const mismatch = fakeStore(() => ({ rows: [] }));
   await assert.rejects(recordCheckoutQuote(mismatch.store, { ...quote, amountCents: 9999 }), /differs/);
   assert.equal(mismatch.commits, 0);
+  await assert.rejects(recordCheckoutQuote(mismatch.store, { ...quote, fxRateDate: "2999-01-01" }), /Invalid server quote/);
+  await assert.rejects(recordCheckoutQuote(mismatch.store, { ...quote, fxRateDate: "2026-99-99" }), /Invalid server quote/);
   const bound = fakeStore(() => ({ rows: [{ request_id: quote.requestId }] }));
   await bindCheckoutSession(bound.store, quote.requestId, "cs_test_123");
   assert.equal(bound.commits, 1);

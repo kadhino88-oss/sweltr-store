@@ -10,7 +10,7 @@ export type OrderAction = "reconcile_cj" | "create_cj" | "pay_cj" | "capture_str
 export type LeasedJob = { id: number; stripe_session_id: string; action: OrderAction; lease_token: string };
 
 export type CheckoutQuoteInput = {
-  requestId: string; amountCents: number; itemsAmountCents: number; supplierUsdCents: number; usdToChf: number;
+  requestId: string; amountCents: number; itemsAmountCents: number; supplierUsdCents: number; usdToChf: number; fxRateDate: string;
   cartSnapshot: string; skuSnapshot: string; destinationCountry: string; postalCode: string; customerEmailSha256: string;
   logisticName: string; quotedAt: number;
 };
@@ -47,25 +47,29 @@ export async function recordCheckoutQuote(store: SqlStore, quote: CheckoutQuoteI
     || !Number.isSafeInteger(quote.itemsAmountCents) || quote.itemsAmountCents <= 0
     || quote.amountCents <= 0 || !Number.isSafeInteger(quote.supplierUsdCents)
     || quote.supplierUsdCents < 0 || !Number.isFinite(quote.usdToChf) || quote.usdToChf <= 0
+    || !/^\d{4}-\d{2}-\d{2}$/.test(quote.fxRateDate)
+    || !Number.isFinite(Date.parse(quote.fxRateDate))
+    || new Date(quote.fxRateDate).toISOString().slice(0, 10) !== quote.fxRateDate
+    || Date.parse(quote.fxRateDate) > Date.now()
     || !/^[A-Z]{2}$/.test(quote.destinationCountry) || !quote.postalCode
     || !/^[0-9a-f]{64}$/.test(quote.customerEmailSha256) || !quote.logisticName
     || !Number.isFinite(quote.quotedAt)) throw new Error("Invalid server quote");
   await store.transaction(async (tx) => {
     await tx.query(
-      `INSERT INTO checkout_quotes(request_id,currency,customer_amount_cents,items_amount_cents,customer_email_sha256,supplier_usd_cents,usd_to_chf,
+      `INSERT INTO checkout_quotes(request_id,currency,customer_amount_cents,items_amount_cents,customer_email_sha256,supplier_usd_cents,usd_to_chf,fx_rate_date,
        cart_snapshot,sku_snapshot,destination_country,postal_code,logistic_name,quoted_at)
-       VALUES($1,'chf',$2,$3,$4,$5,$6,$7::jsonb,$8::jsonb,$9,$10,$11,to_timestamp($12/1000.0))
+       VALUES($1,'chf',$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb,$10,$11,$12,to_timestamp($13/1000.0))
        ON CONFLICT (request_id) DO NOTHING`,
-      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf,
+      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf, quote.fxRateDate,
         quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.postalCode, quote.logisticName, quote.quotedAt],
     );
     const match = await tx.query<{ request_id: string }>(
       `SELECT request_id FROM checkout_quotes WHERE request_id=$1 AND currency='chf'
        AND customer_amount_cents=$2 AND items_amount_cents=$3 AND customer_email_sha256=$4
-       AND supplier_usd_cents=$5 AND usd_to_chf=$6
-       AND cart_snapshot=$7::jsonb AND sku_snapshot=$8::jsonb AND destination_country=$9
-       AND postal_code=$10 AND logistic_name=$11 AND quoted_at=to_timestamp($12/1000.0) FOR UPDATE`,
-      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf,
+       AND supplier_usd_cents=$5 AND usd_to_chf=$6 AND fx_rate_date=$7
+       AND cart_snapshot=$8::jsonb AND sku_snapshot=$9::jsonb AND destination_country=$10
+       AND postal_code=$11 AND logistic_name=$12 AND quoted_at=to_timestamp($13/1000.0) FOR UPDATE`,
+      [quote.requestId, quote.amountCents, quote.itemsAmountCents, quote.customerEmailSha256, quote.supplierUsdCents, quote.usdToChf, quote.fxRateDate,
         quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.postalCode, quote.logisticName, quote.quotedAt],
     );
     if (!match.rows.length) throw new Error("Checkout replay differs from immutable quote");

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS checkout_quotes (
   customer_email_sha256 char(64) NOT NULL,
   supplier_usd_cents integer NOT NULL CHECK (supplier_usd_cents>=0),
   usd_to_chf numeric(16,8) NOT NULL CHECK (usd_to_chf>0),
+  fx_rate_date date NOT NULL,
   cart_snapshot jsonb NOT NULL,
   sku_snapshot jsonb NOT NULL,
   destination_country char(2) NOT NULL,

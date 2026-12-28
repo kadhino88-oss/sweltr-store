@@ -62,7 +62,7 @@ export function verifyFinancialProof(
     || quote.cartSnapshot !== session.cartSnapshot || quote.logisticName !== session.logisticName
     || !Number.isFinite(quote.usdToChf) || quote.usdToChf <= 0
     || !Number.isSafeInteger(quote.supplierUsdCents) || quote.supplierUsdCents < 0
-    || now - quote.quotedAt > 15 * 60_000 || quote.quotedAt > now
+    || !Number.isFinite(quote.quotedAt) || quote.quotedAt > now
     || !intent.captureBefore || intent.captureBefore < now + 60_000) {
     throw new Error("Financial authorization or immutable quote not verified");
   }

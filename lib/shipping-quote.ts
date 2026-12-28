@@ -8,6 +8,7 @@ export type StoreShippingQuote = {
   maxDays: number;
   shippingAmountCents: number;
   exchangeRate: number;
+  exchangeRateDate: string;
   productCostCents: number;
   supplierCostUsd: number;
 };
@@ -26,10 +27,17 @@ async function usdToChfRate() {
     signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error("Le taux de conversion CHF est temporairement indisponible.");
-  const rates = await response.json() as Array<{ quote?: unknown; rate?: unknown }>;
-  const rate = Number(rates.find((row) => row.quote === "CHF")?.rate);
+  const rates = await response.json() as Array<{ date?: unknown; base?: unknown; quote?: unknown; rate?: unknown }>;
+  const entry = rates.find((row) => row.base === "USD" && row.quote === "CHF");
+  const rate = Number(entry?.rate);
   if (!Number.isFinite(rate) || rate <= 0) throw new Error("Le taux de conversion CHF n’a pas pu être vérifié.");
-  return rate;
+  const date = entry?.date;
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+    || !Number.isFinite(Date.parse(date))
+    || new Date(date).toISOString().slice(0, 10) !== date
+    || Date.now() - Date.parse(date) > 7 * 86_400_000
+    || Date.parse(date) > Date.now()) throw new Error("La date du taux de conversion est invalide ou périmée.");
+  return { rate, date };
 }
 
 export async function getStoreShippingDiagnostics(items: StoreOrderLine[], country: string, requestedLogisticName?: string, postalCode?: string): Promise<StoreShippingDiagnostics> {
@@ -49,7 +57,8 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
   const rates = await getEligibleShippingOptions(country, supplierItems, postalCode);
   const shipping = requestedLogisticName ? rates.find((option) => option.logisticName === requestedLogisticName) : rates[0];
   if (!shipping) throw new Error("Aucun transporteur n’est actuellement disponible pour cette destination.");
-  const [exchangeRate, cjBalance] = await Promise.all([usdToChfRate(), getCjBalance()]);
+  const [fx, cjBalance] = await Promise.all([usdToChfRate(), getCjBalance()]);
+  const exchangeRate = fx.rate;
   const productCostCents = Math.ceil(productCostUsd * exchangeRate * 100);
   const requiredWalletUsd = productCostUsd + shipping.costUsd;
 
@@ -62,6 +71,7 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
     maxDays: shipping.maxDays,
     shippingAmountCents,
     exchangeRate,
+    exchangeRateDate: fx.date,
     productCostCents,
     supplierCostUsd: requiredWalletUsd,
     supplierProductCostUsd: productCostUsd,
@@ -87,6 +97,7 @@ export async function createStoreShippingQuote(items: StoreOrderLine[], country:
     maxDays: diagnostics.maxDays,
     shippingAmountCents: diagnostics.shippingAmountCents,
     exchangeRate: diagnostics.exchangeRate,
+    exchangeRateDate: diagnostics.exchangeRateDate,
     productCostCents: diagnostics.productCostCents,
     supplierCostUsd: diagnostics.requiredWalletUsd,
   };

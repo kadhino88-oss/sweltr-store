@@ -98,6 +98,7 @@ export async function POST(req: NextRequest) {
       requestId: suppliedRequestId, amountCents: itemsAmountCents + shippingQuote.shippingAmountCents,
       itemsAmountCents, customerEmailSha256,
       supplierUsdCents: Math.ceil(shippingQuote.supplierCostUsd * 100), usdToChf: shippingQuote.exchangeRate,
+      fxRateDate: shippingQuote.exchangeRateDate,
       cartSnapshot, skuSnapshot,
       destinationCountry: countryCode, postalCode, logisticName: shippingQuote.logisticName, quotedAt,
     });
@@ -147,6 +148,7 @@ export async function POST(req: NextRequest) {
         logisticName: shippingQuote.logisticName,
         shippingAmountCents: String(shippingQuote.shippingAmountCents),
         fxUsdToChf: String(shippingQuote.exchangeRate),
+        fxRateDate: shippingQuote.exchangeRateDate,
         cartItems: cartSnapshot,
       },
       integration_identifier: `sweltr-nextjs-${suppliedRequestId.replace(/-/g, "")}`,
