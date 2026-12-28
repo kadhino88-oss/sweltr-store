@@ -69,6 +69,9 @@ test("post-authorization intake follows the verified card deadline rather than p
   const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "utf8");
   assert.match(source, /to_timestamp\(\$7\/1000\.0\)>now\(\)\+interval '1 minute'/);
   assert.doesNotMatch(source, /quoted_at>now\(\)-interval '15 minutes'/);
+  const checkout = fs.readFileSync(path.join(__dirname, "../app/api/checkout/route.ts"), "utf8");
+  assert.match(checkout, /session\.expires_at \* 1000 <= Date\.now\(\)/);
+  assert.doesNotMatch(checkout, /now - prior\.quotedAt/);
 });
 
 test("checkout quote replay must match the first server-side quote", async () => {

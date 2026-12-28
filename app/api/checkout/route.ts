@@ -79,16 +79,20 @@ export async function POST(req: NextRequest) {
     const customerEmailSha256 = createHash("sha256").update(customerEmail.toLowerCase()).digest("hex");
     const prior = await findCheckoutAttempt(store, suppliedRequestId, cartSnapshot, skuSnapshot, itemsAmountCents, countryCode, postalCode, customerEmailSha256);
     if (prior) {
-      if (!prior.sessionId) return NextResponse.json({ code: "CHECKOUT_RECONCILIATION_REQUIRED" }, { status: 409 });
+      if (!prior.sessionId) return NextResponse.json({
+        code: "CHECKOUT_RECONCILIATION_REQUIRED",
+        error: "Ce paiement doit être vérifié avant un nouvel essai. Contacte le service client.",
+      }, { status: 409 });
       const session = await stripe.checkout.sessions.retrieve(prior.sessionId);
-      const now = Date.now();
-      if (session.status !== "open" || !session.url || session.expires_at * 1000 <= now
-        || now - prior.quotedAt > 30 * 60_000
+      if (session.status !== "open" || !session.url || session.expires_at * 1000 <= Date.now()
         || session.customer_email?.toLowerCase() !== customerEmail.toLowerCase()
         || session.metadata?.cartItems !== cartSnapshot
         || session.metadata?.destinationCountry !== countryCode
         || session.metadata?.shippingPostalCode !== postalCode) {
-        return NextResponse.json({ code: "CHECKOUT_INTENT_EXPIRED_OR_CHANGED" }, { status: 409 });
+        return NextResponse.json({
+          code: "CHECKOUT_INTENT_EXPIRED_OR_CHANGED",
+          error: "Cette session de paiement a expiré ou la sélection a changé. Actualise le panier avant de réessayer.",
+        }, { status: 409 });
       }
       return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
     }
@@ -184,7 +188,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: unknown) {
     if (err instanceof CheckoutIntentConflictError) {
-      return NextResponse.json({ code: "CHECKOUT_INTENT_CHANGED" }, { status: 409 });
+      return NextResponse.json({
+        code: "CHECKOUT_INTENT_CHANGED",
+        error: "La sélection a changé. Actualise le panier avant de réessayer.",
+      }, { status: 409 });
     }
     console.error("Erreur Stripe Checkout:", getStripeErrorDetails(err));
     return NextResponse.json({ error: "Impossible de démarrer le paiement. Réessaie ou contacte le service client." }, { status: 502 });
