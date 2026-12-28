@@ -47,6 +47,13 @@ export async function POST(req: NextRequest) {
     }
     const shipping = shippingOptions[0];
     if (!shipping) return response({ error: "Aucun transport éligible disponible pour la validation." }, 409);
+    // Exact QA quote guard. Refuse before create/prepare/pay if any live quote
+    // changed. This route stays unused until a separately approved one-shot run.
+    const customerAmountCents = 4308;
+    const supplierAmountUsdCents = Math.round((variant.costUsd + shipping.costUsd) * 100);
+    if (supplierAmountUsdCents !== 855) {
+      return response({ error: "Le coût fournisseur de recette a changé. Aucun ordre sandbox n'a été créé." }, 409);
+    }
 
     const orderNumber = `SWELTR-SANDBOX-${Date.now()}-${randomUUID().slice(0, 8)}`;
     const order = await createCjOrder({
@@ -87,6 +94,8 @@ export async function POST(req: NextRequest) {
       logisticName: shipping.logisticName,
       deliveryWindowDays: `${shipping.minDays}-${shipping.maxDays}`,
       simulatedPayableUsd: prepared.payableAmountUsd,
+      customerAmountCents,
+      supplierAmountUsdCents,
       orderStatus: paidOrder.orderStatus,
       realCharge: false,
       realFulfillment: false,
