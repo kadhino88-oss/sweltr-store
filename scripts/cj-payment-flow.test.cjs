@@ -29,7 +29,8 @@ test("success page confirms only a captured card payment and a provider-paid ord
   const client = read("components/SuccessPageClient.tsx");
   assert.match(page, /paymentIntent\?\.status !== "succeeded"/);
   assert.match(page, /status="pending" sessionId=\{sessionId\}/);
-  assert.match(page, /isCjOrderPaid\(order\.orderStatus\)/);
+  assert.match(page, /order\.state !== "captured"/);
+  assert.doesNotMatch(read("lib/cj.ts").match(/export function isCjOrderPaid[\s\S]*?\n}/)?.[0] || "", /"PENDING"|"PROCESSING"/);
   assert.match(client, /Commande en cours de confirmation/);
   assert.match(client, /Le montant est réservé sur ta carte/);
   assert.match(client, /Paiement non encaissé/);

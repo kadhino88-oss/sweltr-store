@@ -355,20 +355,26 @@ export async function findCjOrderByOrderNumber(
     throw new Error("Réponse de recherche de commande CJ invalide.");
   }
 
+  return parseCjOrderLookupPayload(data, orderNumber);
+}
+
+/** A malformed successful lookup is not proof that an order is absent. */
+export function parseCjOrderLookupPayload(
+  data: { result?: boolean; message?: string; data?: unknown }, orderNumber: string,
+) {
   if (!data.result) {
     throw new Error(`Échec de recherche de commande CJ : ${data.message || "réponse invalide"}`);
   }
+  if (!Array.isArray(data.data) || !data.data.every((row) =>
+    row && typeof row === "object" && !Array.isArray(row))) {
+    throw new Error("Réponse de recherche de commande CJ sans liste de commandes valide.");
+  }
+  const orders = data.data as Array<Record<string, unknown>>;
 
-  const orders = Array.isArray(data.data)
-    ? data.data as Array<Record<string, unknown>>
-    : [];
-
-  const existing = orders.find((item) =>
-    item.orderNum === orderNumber
-    || item.orderNumber === orderNumber
-    || item.orderId === orderNumber
-    || item.cjOrderId === orderNumber
-  );
+  const byStoreReference = orderNumber.startsWith("SWELTR-");
+  const existing = orders.find((item) => byStoreReference
+    ? item.orderNum === orderNumber || item.orderNumber === orderNumber
+    : item.orderId === orderNumber || item.cjOrderId === orderNumber);
 
   if (!existing) return null;
 
@@ -395,7 +401,8 @@ export async function findCjOrderByOrderNumber(
 
   return {
     orderId,
-    orderNumber,
+    orderNumber: typeof existing.orderNum === "string" ? existing.orderNum
+      : typeof existing.orderNumber === "string" ? existing.orderNumber : orderNumber,
     ...(shipmentOrderId ? { shipmentOrderId } : {}),
     ...(trackingNumber ? { trackingNumber } : {}),
     ...(trackingUrl ? { trackingUrl } : {}),
@@ -408,7 +415,7 @@ export async function findCjOrderByOrderNumber(
 }
 
 export function isCjOrderPaid(orderStatus?: string) {
-  return ["PAID", "PENDING", "PROCESSING", "UNSHIPPED", "SHIPPED", "DELIVERED"]
+  return ["PAID", "UNSHIPPED", "SHIPPED", "DELIVERED"]
     .includes((orderStatus || "").trim().toUpperCase());
 }
 

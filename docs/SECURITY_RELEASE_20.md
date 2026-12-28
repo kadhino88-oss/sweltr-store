@@ -5,7 +5,7 @@
 | # | Contrôle | État / preuve requise |
 |---|---|---|
 | 1 | Signature Stripe | Testée avec faux événements ; vérifier un événement signé en environnement isolé. |
-| 2 | Signature CJ | Contrôle du corps brut présent ; tester callback signé réel sans commande. |
+| 2 | Signature CJ | Corps brut signé et relecture fournisseur avant écriture transactionnelle ; tester callback signé réel sans commande. |
 | 3 | Identité de la boutique | Référence `SWELTR-cs_...` vérifiée ; tester compte CJ exact. |
 | 4 | Isolation test/production | PR brouillon ; base test séparée à attester avant migration. |
 | 5 | Clés côté serveur | Variables Vercel prévues ; confirmer leur portée et rotation. |

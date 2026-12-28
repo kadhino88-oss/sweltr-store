@@ -13,7 +13,7 @@ Le site reste fermé à la vente. Cette branche corrige la réception des notifi
 
 Stripe autorise la carte du client. Le checkout reste fermé par `STORE_SALES_ENABLED=false` et `CJ_PAYMENT_FLOW_VALIDATED=false`. Dans cette PR, le webhook Stripe vérifie la signature et l'autorisation de carte, puis appelle `acceptAuthorizedCheckout` pour écrire l'événement et son outbox dans une transaction. Il n'appelle plus CJ ni la capture Stripe. Sans adaptateur Postgres raccordé, `getOrderStore()` renvoie `null` et un événement de commande autorisé reçoit 503 : aucun acquittement mensonger, aucune commande fournisseur.
 
-Le webhook CJ vérifie la signature du corps brut et relit l'état de la commande. Cette branche attend désormais l'enregistrement du suivi dans les métadonnées Stripe **avant** de répondre 200. Une erreur d'écriture renvoie 502 et reste visible. Le worker CJ et la connexion Postgres ne sont pas encore configurés : la vente ne peut pas être ouverte.
+Le webhook CJ vérifie la signature du corps brut et relit la commande fournisseur actuelle. Il écrit maintenant l'identifiant du message et le suivi dans la base transactionnelle liée à la commande **avant** de répondre 200. Une erreur d'écriture renvoie 503 ; un message répété ne modifie pas le suivi. La page de confirmation lit cet état durable et exige un paiement Stripe encaissé ainsi qu'une commande en état `captured`. Sans base raccordée, le webhook CJ refuse l'acquittement et la page reste en attente. Le worker CJ et la connexion Postgres ne sont pas encore configurés : la vente ne peut pas être ouverte.
 
 ## Blocage constaté et verrou supplémentaire
 

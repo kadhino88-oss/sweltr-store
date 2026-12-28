@@ -31,7 +31,14 @@ CREATE TABLE IF NOT EXISTS store_orders (
     ('authorized','creating','reconcile_required','created','paying','supplier_paid','captured','failed')),
   tracking_number text,
   tracking_url text,
+  cj_order_status text,
+  delivery_issue text,
   updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS cj_events (
+  cj_message_id text PRIMARY KEY,
+  stripe_session_id text NOT NULL REFERENCES store_orders(stripe_session_id),
+  received_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE TABLE IF NOT EXISTS stripe_events (
   stripe_event_id text PRIMARY KEY,
