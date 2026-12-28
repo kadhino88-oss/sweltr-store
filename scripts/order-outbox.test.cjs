@@ -9,7 +9,9 @@ const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleObject = { exports: {} };
 vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports });
-const { acceptAuthorizedCheckout, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
+const { acceptAuthorizedCheckout, recordCheckoutQuote, bindCheckoutSession, recordSupplierPaymentReference, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
+const proof = { paymentIntentId: "pi_test_123", amountCents: 3699, currency: "chf", cartSnapshot: "[]",
+  logisticName: "CJPacket Ordinary", captureBefore: Date.now() + 600000 };
 
 function fakeStore(handler) {
   const queries = [];
@@ -28,27 +30,77 @@ function fakeStore(handler) {
 }
 
 test("Stripe event and order are committed with the outbox before acknowledgement", async () => {
-  const db = fakeStore((sql) => sql.includes("SELECT stripe_session_id FROM stripe_events")
-    ? { rows: [{ stripe_session_id: "cs_test_123" }] } : { rows: [] });
-  await acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_123");
+  let eventReads = 0;
+  const db = fakeStore((sql) => sql.includes("UPDATE checkout_quotes")
+    ? { rows: [{ request_id: "request-1" }] }
+    : sql.includes("SELECT checkout_request_id FROM store_orders") ? { rows: [{ checkout_request_id: "request-1" }] }
+    : sql.includes("SELECT stripe_session_id FROM stripe_events")
+      ? { rows: eventReads++ === 0 ? [] : [{ stripe_session_id: "cs_test_123" }] } : { rows: [] });
+  await acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_123", proof);
   assert.equal(db.commits, 1);
-  assert.equal(db.queries.length, 4);
-  assert.match(db.queries[1].sql, /ON CONFLICT \(stripe_event_id\) DO NOTHING/);
-  assert.match(db.queries[3].sql, /ON CONFLICT \(stripe_session_id,action\) DO NOTHING/);
+  assert.equal(db.queries.length, 7);
+  assert.match(db.queries[4].sql, /ON CONFLICT \(stripe_event_id\) DO NOTHING/);
+  assert.match(db.queries[6].sql, /ON CONFLICT \(stripe_session_id,action\) DO NOTHING/);
   const broken = fakeStore((sql) => {
     if (sql.includes("INSERT INTO order_outbox")) throw new Error("database unavailable");
     return { rows: [] };
   });
-  await assert.rejects(acceptAuthorizedCheckout(broken.store, "evt_test456", "cs_test_456"));
+  await assert.rejects(acceptAuthorizedCheckout(broken.store, "evt_test456", "cs_test_456", proof));
   assert.equal(broken.commits, 0);
 });
 
 test("a replayed Stripe event cannot be assigned to a different checkout", async () => {
   const db = fakeStore((sql) => sql.includes("SELECT stripe_session_id FROM stripe_events")
-    ? { rows: [{ stripe_session_id: "cs_test_original" }] } : { rows: [] });
-  await assert.rejects(acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_other"), /different session/);
+      ? { rows: [{ stripe_session_id: "cs_test_original" }] } : { rows: [] });
+  await assert.rejects(acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_other", proof), /different session/);
   assert.equal(db.commits, 0);
-  assert.equal(db.queries.length, 3);
+  assert.equal(db.queries.length, 1);
+});
+
+test("same signed Stripe event replay does not require a fresh quote or enqueue another job", async () => {
+  const db = fakeStore((sql) => sql.includes("SELECT stripe_session_id FROM stripe_events")
+    ? { rows: [{ stripe_session_id: "cs_test_123" }] } : { rows: [] });
+  await acceptAuthorizedCheckout(db.store, "evt_test123", "cs_test_123", proof);
+  assert.equal(db.commits, 1);
+  assert.equal(db.queries.length, 1);
+});
+
+test("checkout quote replay must match the first server-side quote", async () => {
+  const quote = { requestId: "00000000-0000-4000-8000-000000000001", amountCents: 3699,
+    supplierUsdCents: 900, usdToChf: 0.9, cartSnapshot: "[]", skuSnapshot: "[]",
+    destinationCountry: "CH", logisticName: "CJPacket Ordinary", quotedAt: Date.now() };
+  const db = fakeStore((sql) => sql.includes("SELECT request_id FROM checkout_quotes")
+    ? { rows: [{ request_id: quote.requestId }] } : { rows: [] });
+  await recordCheckoutQuote(db.store, quote);
+  assert.equal(db.commits, 1);
+  const mismatch = fakeStore(() => ({ rows: [] }));
+  await assert.rejects(recordCheckoutQuote(mismatch.store, { ...quote, amountCents: 9999 }), /differs/);
+  assert.equal(mismatch.commits, 0);
+  const bound = fakeStore(() => ({ rows: [{ request_id: quote.requestId }] }));
+  await bindCheckoutSession(bound.store, quote.requestId, "cs_test_123");
+  assert.equal(bound.commits, 1);
+});
+
+test("supplier parent payment reference requires the exact approved USD cost", async () => {
+  const job = { id: 1, stripe_session_id: "cs_test_123", action: "pay_cj", lease_token: "00000000-0000-4000-8000-000000000001" };
+  const accepted = fakeStore(() => ({ rows: [{ request_id: "request-1" }] }));
+  await recordSupplierPaymentReference(accepted.store, job, "PARENT-1", "PAY-1", 1000);
+  assert.equal(accepted.commits, 1);
+  assert.match(accepted.queries[0].sql, /supplier_usd_cents=\$4/);
+  assert.match(accepted.queries[0].sql, /j\.lease_token=\$6::uuid/);
+  const changed = fakeStore(() => ({ rows: [] }));
+  await assert.rejects(recordSupplierPaymentReference(changed.store, job, "PARENT-1", "PAY-1", 1200));
+  assert.equal(changed.commits, 0);
+});
+
+test("checkout persists a server quote and binds the Stripe session before returning its URL", () => {
+  const checkout = fs.readFileSync(path.join(__dirname, "../app/api/checkout/route.ts"), "utf8");
+  assert.match(checkout, /function getCheckoutStore\(\): SqlStore \| null \{ return null; \}/);
+  const quote = checkout.indexOf("await recordCheckoutQuote(store");
+  const create = checkout.indexOf("stripe.checkout.sessions.create(");
+  const bind = checkout.indexOf("await bindCheckoutSession(store");
+  const respond = checkout.indexOf("return NextResponse.json({ url: session.url }");
+  assert.ok(quote >= 0 && quote < create && create < bind && bind < respond);
 });
 
 test("job claim uses row locking and a finite lease", async () => {

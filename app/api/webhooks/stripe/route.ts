@@ -26,16 +26,23 @@ export async function POST(req: NextRequest) {
         paymentIntentId: typeof session.payment_intent === "string"
           ? session.payment_intent : session.payment_intent?.id ?? null,
         orderType: session.metadata?.orderType ?? null,
+        amountCents: session.amount_total,
+        currency: session.currency,
+        cartSnapshot: session.metadata?.cartItems ?? null,
+        logisticName: session.metadata?.logisticName ?? null,
       };
     },
     loadIntent: async (id) => {
       if (!stripe) throw new Error("Stripe unavailable");
       const intent = await stripe.paymentIntents.retrieve(id);
-      return { status: intent.status };
+      // This Stripe client path does not yet expose a verified capture deadline.
+      // A missing deadline refuses the event instead of guessing one.
+      return { status: intent.status, amountCents: intent.amount, currency: intent.currency,
+        amountCapturable: intent.amount_capturable, captureBefore: null };
     },
-    accept: async (eventId, sessionId) => {
+    accept: async (eventId, sessionId, proof) => {
       if (!store) throw new Error("Transactional order store unavailable");
-      await acceptAuthorizedCheckout(store, eventId, sessionId);
+      await acceptAuthorizedCheckout(store, eventId, sessionId, proof);
     },
     ready: () => Boolean(store) && process.env.ORDER_PIPELINE_VALIDATED === "true",
   };

@@ -19,7 +19,7 @@ test("card funds are authorized and the webhook only records an order", () => {
   const webhook = read("app/api/webhooks/stripe/route.ts");
   assert.match(checkout, /allowed_payment_method_types: \["card"\]/);
   assert.match(checkout, /capture_method: "manual"/);
-  assert.match(webhook, /acceptAuthorizedCheckout\(store, eventId, sessionId\)/);
+  assert.match(webhook, /acceptAuthorizedCheckout\(store, eventId, sessionId, proof\)/);
   assert.doesNotMatch(webhook, /payCjOrder|createCjOrder|paymentIntents\.capture/);
   assert.match(read("lib/cj.ts"), /class CjPaymentRejectedError extends Error/);
 });

@@ -9,6 +9,7 @@ export type StoreShippingQuote = {
   shippingAmountCents: number;
   exchangeRate: number;
   productCostCents: number;
+  supplierCostUsd: number;
 };
 
 export type StoreShippingDiagnostics = StoreShippingQuote & {
@@ -62,6 +63,7 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
     shippingAmountCents,
     exchangeRate,
     productCostCents,
+    supplierCostUsd: requiredWalletUsd,
     supplierProductCostUsd: productCostUsd,
     supplierShippingCostUsd: shipping.costUsd,
     cjBalanceUsd: cjBalance,
@@ -86,5 +88,6 @@ export async function createStoreShippingQuote(items: StoreOrderLine[], country:
     shippingAmountCents: diagnostics.shippingAmountCents,
     exchangeRate: diagnostics.exchangeRate,
     productCostCents: diagnostics.productCostCents,
+    supplierCostUsd: diagnostics.requiredWalletUsd,
   };
 }

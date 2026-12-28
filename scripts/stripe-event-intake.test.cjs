@@ -15,8 +15,10 @@ function fixture(overrides = {}) {
   const calls = [];
   const dependencies = {
     verify: () => ({ id: "evt_test123", type: "checkout.session.completed", data: { object: { id: "cs_test_123" } } }),
-    loadSession: async () => ({ id: "cs_test_123", orderType: "store-cart", paymentIntentId: "pi_test_123" }),
-    loadIntent: async () => ({ status: "requires_capture" }),
+    loadSession: async () => ({ id: "cs_test_123", orderType: "store-cart", paymentIntentId: "pi_test_123",
+      amountCents: 3699, currency: "chf", cartSnapshot: "solo:1", logisticName: "CJPacket Ordinary" }),
+    loadIntent: async () => ({ status: "requires_capture", amountCents: 3699, currency: "chf",
+      amountCapturable: 3699, captureBefore: Date.now() + 600000 }),
     accept: async (...args) => { calls.push(args); },
     ready: () => true,
     ...overrides,
@@ -28,7 +30,7 @@ test("signed authorized checkout is acknowledged only after persisted acceptance
   const x = fixture();
   assert.equal((await handleStripeEvent("{}", "valid", x.dependencies)).status, 200);
   assert.equal(x.calls.length, 1);
-  assert.deepEqual(Array.from(x.calls[0]), ["evt_test123", "cs_test_123"]);
+  assert.deepEqual(Array.from(x.calls[0]).slice(0, 2), ["evt_test123", "cs_test_123"]);
 });
 
 test("invalid signature, unrelated event, unavailable store and unauthorized card never enqueue", async () => {
@@ -38,6 +40,7 @@ test("invalid signature, unrelated event, unavailable store and unauthorized car
     [fixture({ verify: () => ({ id: "evt_test123", type: "charge.refunded", data: { object: {} } }) }), "valid", 200],
     [fixture({ ready: () => false }), "valid", 503],
     [fixture({ loadIntent: async () => ({ status: "succeeded" }) }), "valid", 503],
+    [fixture({ loadIntent: async () => ({ status: "requires_capture", amountCents: 3699, currency: "chf", amountCapturable: 3699, captureBefore: null }) }), "valid", 503],
   ];
   for (const [x, signature, status] of cases) {
     assert.equal((await handleStripeEvent("{}", signature, x.dependencies)).status, status);

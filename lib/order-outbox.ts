@@ -9,17 +9,111 @@ export interface SqlStore {
 export type OrderAction = "reconcile_cj" | "create_cj" | "pay_cj" | "capture_stripe" | "sync_tracking";
 export type LeasedJob = { id: number; stripe_session_id: string; action: OrderAction; lease_token: string };
 
+export type CheckoutQuoteInput = {
+  requestId: string; amountCents: number; supplierUsdCents: number; usdToChf: number;
+  cartSnapshot: string; skuSnapshot: string; destinationCountry: string;
+  logisticName: string; quotedAt: number;
+};
+export type AuthorizedCheckout = {
+  paymentIntentId: string; amountCents: number; currency: string;
+  cartSnapshot: string; logisticName: string; captureBefore: number;
+};
+
+export async function recordCheckoutQuote(store: SqlStore, quote: CheckoutQuoteInput): Promise<void> {
+  if (!/^[0-9a-f-]{36}$/i.test(quote.requestId) || !Number.isSafeInteger(quote.amountCents)
+    || quote.amountCents <= 0 || !Number.isSafeInteger(quote.supplierUsdCents)
+    || quote.supplierUsdCents < 0 || !Number.isFinite(quote.usdToChf) || quote.usdToChf <= 0
+    || !/^[A-Z]{2}$/.test(quote.destinationCountry) || !quote.logisticName
+    || !Number.isFinite(quote.quotedAt)) throw new Error("Invalid server quote");
+  await store.transaction(async (tx) => {
+    await tx.query(
+      `INSERT INTO checkout_quotes(request_id,currency,customer_amount_cents,supplier_usd_cents,usd_to_chf,
+       cart_snapshot,sku_snapshot,destination_country,logistic_name,quoted_at)
+       VALUES($1,'chf',$2,$3,$4,$5::jsonb,$6::jsonb,$7,$8,to_timestamp($9/1000.0))
+       ON CONFLICT (request_id) DO NOTHING`,
+      [quote.requestId, quote.amountCents, quote.supplierUsdCents, quote.usdToChf,
+        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.logisticName, quote.quotedAt],
+    );
+    const match = await tx.query<{ request_id: string }>(
+      `SELECT request_id FROM checkout_quotes WHERE request_id=$1 AND currency='chf'
+       AND customer_amount_cents=$2 AND supplier_usd_cents=$3 AND usd_to_chf=$4
+       AND cart_snapshot=$5::jsonb AND sku_snapshot=$6::jsonb AND destination_country=$7
+       AND logistic_name=$8 AND quoted_at=to_timestamp($9/1000.0) FOR UPDATE`,
+      [quote.requestId, quote.amountCents, quote.supplierUsdCents, quote.usdToChf,
+        quote.cartSnapshot, quote.skuSnapshot, quote.destinationCountry, quote.logisticName, quote.quotedAt],
+    );
+    if (!match.rows.length) throw new Error("Checkout replay differs from immutable quote");
+  });
+}
+
+export async function bindCheckoutSession(store: SqlStore, requestId: string, sessionId: string): Promise<void> {
+  await store.transaction(async (tx) => {
+    const bound = await tx.query<{ request_id: string }>(
+      `UPDATE checkout_quotes SET stripe_session_id=$2 WHERE request_id=$1
+       AND (stripe_session_id IS NULL OR stripe_session_id=$2) RETURNING request_id`, [requestId, sessionId],
+    );
+    if (!bound.rows.length) throw new Error("Checkout session conflicts with quote");
+  });
+}
+
+/** Final CJ parent identifiers and amount must match the approved immutable quote. */
+export async function recordSupplierPaymentReference(
+  store: SqlStore, job: LeasedJob, shipmentOrderId: string, payId: string, supplierUsdCents: number,
+): Promise<void> {
+  if (job.action !== "pay_cj") throw new Error("Invalid payment job");
+  if (!shipmentOrderId || !payId || !Number.isSafeInteger(supplierUsdCents) || supplierUsdCents < 0) {
+    throw new Error("Invalid supplier payment reference");
+  }
+  await store.transaction(async (tx) => {
+    const result = await tx.query<{ request_id: string }>(
+      `UPDATE checkout_quotes SET cj_shipment_order_id=$2,cj_pay_id=$3
+       WHERE stripe_session_id=$1 AND supplier_usd_cents=$4
+       AND (cj_shipment_order_id IS NULL OR cj_shipment_order_id=$2)
+       AND (cj_pay_id IS NULL OR cj_pay_id=$3)
+       AND EXISTS (SELECT 1 FROM order_outbox j JOIN store_orders o
+         ON o.stripe_session_id=j.stripe_session_id
+         WHERE j.id=$5 AND j.stripe_session_id=$1 AND j.lease_token=$6::uuid
+         AND j.action='pay_cj' AND j.state='leased' AND j.leased_until>now()
+         AND o.state='created')
+       RETURNING request_id`, [job.stripe_session_id, shipmentOrderId, payId, supplierUsdCents, job.id, job.lease_token],
+    );
+    if (!result.rows.length) throw new Error("Supplier payable amount or parent reference changed");
+  });
+}
+
 /** The Stripe webhook may acknowledge only after this transaction commits. */
-export async function acceptAuthorizedCheckout(store: SqlStore, eventId: string, sessionId: string): Promise<void> {
+export async function acceptAuthorizedCheckout(store: SqlStore, eventId: string, sessionId: string, proof: AuthorizedCheckout): Promise<void> {
   if (!/^evt_[A-Za-z0-9]+$/.test(eventId) || !/^cs_[A-Za-z0-9_]+$/.test(sessionId)) {
     throw new Error("Invalid Stripe identifiers");
   }
   await store.transaction(async (tx) => {
+    const priorEvent = await tx.query<{ stripe_session_id: string }>(
+      `SELECT stripe_session_id FROM stripe_events WHERE stripe_event_id=$1 FOR UPDATE`, [eventId],
+    );
+    if (priorEvent.rows.length) {
+      if (priorEvent.rows[0].stripe_session_id !== sessionId) throw new Error("Stripe event belongs to a different session");
+      return;
+    }
+    const quote = await tx.query<{ request_id: string }>(
+      `UPDATE checkout_quotes SET stripe_payment_intent_id=$2,capture_before=to_timestamp($7/1000.0)
+       WHERE stripe_session_id=$1 AND (stripe_payment_intent_id IS NULL OR stripe_payment_intent_id=$2)
+       AND (capture_before IS NULL OR capture_before=to_timestamp($7/1000.0))
+       AND currency=$3 AND customer_amount_cents=$4 AND cart_snapshot=$5::jsonb AND logistic_name=$6
+       AND quoted_at>now()-interval '15 minutes' AND to_timestamp($7/1000.0)>now()+interval '1 minute'
+       RETURNING request_id`,
+      [sessionId, proof.paymentIntentId, proof.currency, proof.amountCents,
+        proof.cartSnapshot, proof.logisticName, proof.captureBefore],
+    );
+    if (!quote.rows.length) throw new Error("Authorized checkout differs from immutable quote");
     const orderNumber = `SWELTR-${sessionId}`;
     await tx.query(
-      `INSERT INTO store_orders(stripe_session_id,cj_order_number) VALUES ($1,$2)
-       ON CONFLICT (stripe_session_id) DO NOTHING`, [sessionId, orderNumber],
+      `INSERT INTO store_orders(stripe_session_id,cj_order_number,checkout_request_id) VALUES ($1,$2,$3)
+       ON CONFLICT (stripe_session_id) DO NOTHING`, [sessionId, orderNumber, quote.rows[0].request_id],
     );
+    const orderOwner = await tx.query<{ checkout_request_id: string }>(
+      `SELECT checkout_request_id FROM store_orders WHERE stripe_session_id=$1 FOR UPDATE`, [sessionId],
+    );
+    if (orderOwner.rows[0]?.checkout_request_id !== quote.rows[0].request_id) throw new Error("Order quote mismatch");
     await tx.query(
       `INSERT INTO stripe_events(stripe_event_id,stripe_session_id) VALUES ($1,$2)
        ON CONFLICT (stripe_event_id) DO NOTHING`, [eventId, sessionId],

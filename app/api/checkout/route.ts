@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStripeClient, getStripeErrorDetails } from "@/lib/stripe";
-import { normalizeStoreOrder } from "@/lib/kit-order";
+import { normalizeStoreOrder, storeOrderItems, storeOrderTotalCents } from "@/lib/kit-order";
 import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
 import { getCjOrderNumber } from "@/lib/cj";
 import { randomBytes } from "node:crypto";
+import { bindCheckoutSession, recordCheckoutQuote, type SqlStore } from "@/lib/order-outbox";
+
+// A database adapter has not been connected. Checkout remains closed even if
+// the environment release flags were enabled prematurely.
+function getCheckoutStore(): SqlStore | null { return null; }
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -56,6 +61,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const store = getCheckoutStore();
+  if (!store) return NextResponse.json({ code: "ORDER_STORE_UNAVAILABLE" }, { status: 503 });
+
   const stripe = getStripeClient();
   if (!stripe) {
     console.error("Stripe checkout indisponible : STRIPE_SECRET_KEY n'est pas configurée.");
@@ -64,6 +72,15 @@ export async function POST(req: NextRequest) {
 
   try {
     const shippingQuote = await createStoreShippingQuote(items, countryCode);
+    const cartSnapshot = JSON.stringify(items.map((item) => item.kind === "kit"
+      ? { tierId: item.tierId, quantity: item.quantity }
+      : { productSlug: item.productSlug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
+    await recordCheckoutQuote(store, {
+      requestId: suppliedRequestId, amountCents: storeOrderTotalCents(items) + shippingQuote.shippingAmountCents,
+      supplierUsdCents: Math.ceil(shippingQuote.supplierCostUsd * 100), usdToChf: shippingQuote.exchangeRate,
+      cartSnapshot, skuSnapshot: JSON.stringify(storeOrderItems(items)),
+      destinationCountry: countryCode, logisticName: shippingQuote.logisticName, quotedAt: Date.now(),
+    });
     const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : (process.env.SITE_URL || "https://sweltr-store-five.vercel.app");
@@ -105,9 +122,7 @@ export async function POST(req: NextRequest) {
         logisticName: shippingQuote.logisticName,
         shippingAmountCents: String(shippingQuote.shippingAmountCents),
         fxUsdToChf: String(shippingQuote.exchangeRate),
-        cartItems: JSON.stringify(items.map((item) => item.kind === "kit"
-          ? { tierId: item.tierId, quantity: item.quantity }
-          : { productSlug: item.productSlug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity })),
+        cartItems: cartSnapshot,
       },
       integration_identifier: `sweltr-nextjs-${Array.from(randomBytes(8), (byte) => String.fromCharCode(97 + byte % 26)).join("")}`,
       shipping_address_collection: { allowed_countries: [countryCode as typeof SHIPPING_COUNTRIES[number]] },
@@ -129,6 +144,7 @@ export async function POST(req: NextRequest) {
       console.error("Stripe Checkout n'a retourné aucune URL de paiement.");
       return NextResponse.json({ error: "Impossible d’ouvrir la page de paiement. Réessaie plus tard." }, { status: 502 });
     }
+    await bindCheckoutSession(store, suppliedRequestId, session.id);
     // CJ callbacks include our shop order number. Persist the same reference on
     // the Stripe session before returning Checkout so future shipping updates
     // can be linked to this order without exposing customer data in the URL.

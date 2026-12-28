@@ -21,6 +21,7 @@ function harness(actions, overrides = {}) {
     quarantineExpiredExternalJobs: async () => 0,
     claimOrderJob: async () => jobs.shift() ?? null,
     deferTracking: async (_, job) => deferred.push(job.action),
+    recordSupplierPaymentReference: async () => {},
     blockAmbiguousSupplierResult: async (_, job, reason) => { blocked.push({ action: job.action, reason }); blockedJobs.add(job.action); order.state = "reconcile_required"; },
   };
   const moduleObject = { exports: {} };
@@ -45,6 +46,7 @@ function harness(actions, overrides = {}) {
     findSupplierOrder: async () => supplier,
     createSupplierOrder: async () => { calls.push("create"); supplier = { id: "CJ-1", paid: false }; return supplier; },
     supplierCostApproved: async () => true,
+    prepareSupplierPayment: async () => ({ shipmentOrderId: "PARENT-1", payId: "PAY-1", amountUsdCents: 1000 }),
     financialProof: async (sessionId) => ({ sessionId, status: "requires_capture", currency: "chf", customerAmountCents: 3699, supplierAmountCents: 1000, authorizationExpiresAt: Date.now() + 600_000 }),
     paySupplierOrder: async () => { calls.push("pay"); supplier = { ...supplier, paid: true }; },
     customerPaymentCaptured: async () => captured,

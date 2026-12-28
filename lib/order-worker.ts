@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { blockAmbiguousSupplierResult, claimOrderJob, deferTracking, quarantineExpiredExternalJobs, type LeasedJob, type OrderAction, type SqlStore } from "@/lib/order-outbox";
+import { blockAmbiguousSupplierResult, claimOrderJob, deferTracking, quarantineExpiredExternalJobs, recordSupplierPaymentReference, type LeasedJob, type OrderAction, type SqlStore } from "@/lib/order-outbox";
 
 type Order = { stripe_session_id: string; cj_order_number: string; cj_order_id: string | null; state: string };
 type SupplierOrder = { id: string; paid: boolean; trackingNumber?: string | null; trackingUrl?: string | null };
@@ -9,11 +9,12 @@ export interface OrderWorkerProviders {
   findSupplierOrder(orderNumber: string): Promise<SupplierOrder | null>;
   createSupplierOrder(orderNumber: string, sessionId: string): Promise<{ id: string }>;
   supplierCostApproved(sessionId: string, supplierOrderId: string): Promise<boolean>;
+  prepareSupplierPayment(supplierOrderId: string): Promise<{ shipmentOrderId: string; payId: string; amountUsdCents: number }>;
   financialProof(sessionId: string, supplierOrderId: string): Promise<{
     sessionId: string; status: string; currency: string; customerAmountCents: number;
     supplierAmountCents: number; authorizationExpiresAt: number;
   }>;
-  paySupplierOrder(supplierOrderId: string): Promise<void>;
+  paySupplierOrder(shipmentOrderId: string, payId: string): Promise<void>;
   customerPaymentCaptured(sessionId: string): Promise<boolean>;
   captureCustomerPayment(sessionId: string): Promise<void>;
   /** Explicit test-only authorization; production must stay false until piloted. */
@@ -118,9 +119,12 @@ export async function runOneOrderJob(store: SqlStore, providers: OrderWorkerProv
       if (!current || current.id !== order.cj_order_id) throw new Error("Supplier order not confirmed");
       if (!current.paid) {
         if (!providers.allowExternalWrites || !await providers.supplierCostApproved(order.stripe_session_id, current.id)) throw new Error("Supplier payment not approved");
+        const payable = await providers.prepareSupplierPayment(current.id);
+        await recordSupplierPaymentReference(store, job,
+          payable.shipmentOrderId, payable.payId, payable.amountUsdCents);
         await assertFinancialProof(providers, order.stripe_session_id, current.id);
         await assertLiveLease(store, job, "created");
-        await providers.paySupplierOrder(current.id);
+        await providers.paySupplierOrder(payable.shipmentOrderId, payable.payId);
       }
       const paid = await providers.findSupplierOrder(order.cj_order_number);
       if (!paid?.paid || paid.id !== current.id) throw new Error("Supplier payment unconfirmed");

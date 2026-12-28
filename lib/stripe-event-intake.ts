@@ -1,8 +1,11 @@
 export interface StripeIntakeDependencies {
   verify(raw: string, signature: string): { id: string; type: string; data: { object: unknown } };
-  loadSession(id: string): Promise<{ id: string; paymentIntentId: string | null; orderType: string | null }>;
-  loadIntent(id: string): Promise<{ status: string }>;
-  accept(eventId: string, sessionId: string): Promise<void>;
+  loadSession(id: string): Promise<{ id: string; paymentIntentId: string | null; orderType: string | null;
+    amountCents: number | null; currency: string | null; cartSnapshot: string | null; logisticName: string | null }>;
+  loadIntent(id: string): Promise<{ status: string; amountCents: number; currency: string; amountCapturable: number;
+    captureBefore: number | null }>;
+  accept(eventId: string, sessionId: string, proof: { paymentIntentId: string; amountCents: number;
+    currency: string; cartSnapshot: string; logisticName: string; captureBefore: number }): Promise<void>;
   ready(): boolean;
 }
 
@@ -27,8 +30,15 @@ export async function handleStripeEvent(
       return { status: 503 };
     }
     const intent = await dependencies.loadIntent(session.paymentIntentId);
-    if (intent.status !== "requires_capture") return { status: 503 };
-    await dependencies.accept(event.id, session.id);
+    if (intent.status !== "requires_capture" || session.currency !== "chf"
+      || !Number.isSafeInteger(session.amountCents) || session.amountCents !== intent.amountCents
+      || intent.currency !== session.currency || intent.amountCapturable < intent.amountCents
+      || !session.cartSnapshot || !session.logisticName || !intent.captureBefore
+      || intent.captureBefore < Date.now() + 60_000) return { status: 503 };
+    await dependencies.accept(event.id, session.id, {
+      paymentIntentId: session.paymentIntentId, amountCents: intent.amountCents, currency: intent.currency,
+      cartSnapshot: session.cartSnapshot, logisticName: session.logisticName, captureBefore: intent.captureBefore,
+    });
     return { status: 200 };
   } catch { return { status: 503 }; }
 }
