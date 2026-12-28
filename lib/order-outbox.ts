@@ -41,12 +41,26 @@ export async function claimOrderJob(store: SqlStore, leaseToken: string): Promis
     `UPDATE order_outbox SET state='leased', lease_token=$1::uuid,
        leased_until=now()+interval '5 minutes', attempts=attempts+1, updated_at=now()
      WHERE id=(SELECT id FROM order_outbox
-       WHERE state='pending' OR (state='leased' AND leased_until<now()
+       WHERE (state='pending' AND available_at<=now()) OR (state='leased' AND leased_until<now()
          AND action IN ('reconcile_cj','sync_tracking'))
        ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1)
      RETURNING id,stripe_session_id,action,lease_token`, [leaseToken],
   ));
   return result.rows[0] ?? null;
+}
+
+export async function deferTracking(store: SqlStore, job: LeasedJob): Promise<void> {
+  if (job.action !== "sync_tracking") throw new Error("Only tracking can be deferred");
+  await store.transaction(async (tx) => {
+    const result = await tx.query<{ id: number }>(
+      `UPDATE order_outbox SET state=CASE WHEN attempts>=48 THEN 'blocked' ELSE 'pending' END,
+       available_at=now()+interval '30 minutes',lease_token=NULL,leased_until=NULL,
+       last_error='Tracking not yet available',updated_at=now()
+       WHERE id=$1 AND lease_token=$2::uuid AND state='leased' AND leased_until>now()
+       RETURNING id`, [job.id, job.lease_token],
+    );
+    if (!result.rows.length) throw new Error("Tracking job lease lost");
+  });
 }
 
 /** External writes with expired leases require observation before any new action. */

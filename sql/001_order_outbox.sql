@@ -22,10 +22,11 @@ CREATE TABLE IF NOT EXISTS order_outbox (
   state text NOT NULL DEFAULT 'pending' CHECK (state IN ('pending','leased','done','blocked')),
   lease_token uuid,
   leased_until timestamptz,
+  available_at timestamptz NOT NULL DEFAULT now(),
   attempts integer NOT NULL DEFAULT 0,
   last_error text,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (stripe_session_id, action)
 );
-CREATE INDEX IF NOT EXISTS order_outbox_claim_idx ON order_outbox(state, leased_until, id);
+CREATE INDEX IF NOT EXISTS order_outbox_claim_idx ON order_outbox(state, available_at, leased_until, id);
