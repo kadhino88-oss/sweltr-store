@@ -14,10 +14,18 @@ vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports
 
 test("only physical CJ stock in China counts as available", () => {
   const count = moduleObject.exports.physicalCjChinaStock([
-    { countryCode: "CN", totalInventory: 10049, cjInventory: 27, factoryInventory: 10022 },
+    { stockId: "warehouse-fixture", countryCode: "CN", totalInventory: 10049, cjInventory: 27, factoryInventory: 10022 },
     { countryCode: "US", totalInventory: 10, cjInventory: 10, factoryInventory: 0 },
     { countryCode: "CN", totalInventory: 200, cjInventory: 0, factoryInventory: 200 },
   ]);
   assert.equal(count, 27);
+  assert.equal(moduleObject.exports.physicalCjChinaStock([
+    { countryCode: "CN", cjInventory: 999 },
+    { stockId: "", countryCode: "CN", cjInventory: 999 },
+  ]), 0);
+  assert.throws(() => moduleObject.exports.physicalCjChinaStock([
+    { stockId: "same", countryCode: "CN", cjInventory: 27 },
+    { stockId: "same", countryCode: "CN", cjInventory: 27 },
+  ]));
   assert.match(source, /availableQuantity = physicalCjChinaStock\(inventories\)/);
 });

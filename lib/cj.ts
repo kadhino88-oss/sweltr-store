@@ -203,8 +203,12 @@ export function maxDeliveryDaysForCountry(countryCode: string): number {
 }
 
 export function physicalCjChinaStock(inventories: Array<Record<string, unknown>>): number {
+  const seen = new Set<string>();
   return inventories.reduce((total, row) => {
     if (row.countryCode !== "CN") return total;
+    if (typeof row.stockId !== "string" || !row.stockId.trim()) return total;
+    if (seen.has(row.stockId)) throw new Error("Duplicate CJ warehouse inventory");
+    seen.add(row.stockId);
     const quantity = Number(row.cjInventory);
     return total + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 0);
   }, 0);
@@ -250,6 +254,9 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   if (!res.ok) throw new Error("Impossible de vérifier la disponibilité d’un article.");
   const result = await res.json() as { result?: boolean; data?: Record<string, unknown> };
   if (!result.result || !result.data || result.data.vid !== vid) throw new Error("Référence d’article indisponible.");
+  if (vid === "1715565863660687360" && result.data.variantSku !== "CJYD187607403CX") {
+    throw new Error("SKU de la variante Solo beige non confirmé.");
+  }
   const expectedProductPattern: Record<string, RegExp> = {
     "1715565863660687360": /glove|mitten/i,
     "1715565863715213312": /glove|mitten/i,
@@ -283,7 +290,7 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   const productResult = await productResponse.json() as { result?: boolean; data?: Record<string, unknown> };
   const productName = typeof productResult.data?.productNameEn === "string" ? productResult.data.productNameEn : "";
   if (!productResult.result || !expectedName.test(productName)) throw new Error("La référence choisie ne correspond pas au produit attendu.");
-  const costUsd = Number(result.data.variantSellPrice);
+  const costUsd = exactMoneyCents(result.data.variantSellPrice) / 100;
   const inventories = Array.isArray(result.data.inventories) ? result.data.inventories as Array<Record<string, unknown>> : [];
   const availableQuantity = physicalCjChinaStock(inventories);
   if (!Number.isFinite(costUsd) || costUsd <= 0) throw new Error("Prix d’achat temporairement indisponible.");
