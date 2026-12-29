@@ -64,7 +64,7 @@ test("authenticated endpoint invokes exactly one durable worker job", async () =
 });
 
 test("Vercel runs the worker privately every ten minutes", () => {
-  assert.equal(scheduleConfig.schedules["sweltr-order-worker"].schedule, "*/10 * * * *");
+  assert.equal(scheduleConfig.schedules["sweltr-order-worker"].schedule, "*/15 * * * *");
   assert.equal(scheduleConfig.schedules["sweltr-order-worker"].function, "api/scheduled-order-worker");
   assert.equal(scheduleConfig.functions["api/scheduled-order-worker.ts"].experimentalTriggers[0].type, "schedule/v1beta");
 });

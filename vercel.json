@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "schedules": {
     "sweltr-order-worker": {
-      "schedule": "*/10 * * * *",
+      "schedule": "*/15 * * * *",
       "function": "api/scheduled-order-worker",
       "timezone": "Etc/UTC"
     }
