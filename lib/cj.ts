@@ -163,8 +163,19 @@ export type CjLineItem = {
 export type CjFreightOption = {
   logisticName?: unknown;
   logisticPrice?: unknown;
+  totalPostageFee?: unknown;
   logisticAging?: unknown;
 };
+
+export function exactMoneyCents(value: unknown): number {
+  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid monetary amount");
+  const text = String(value);
+  if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(text)) throw new Error("Monetary precision exceeds cents");
+  const [whole, fraction = ""] = text.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents)) throw new Error("Monetary amount out of range");
+  return cents;
+}
 
 export type EligibleCjFreight = { logisticName: string; costUsd: number; minDays: number; maxDays: number };
 export const MAX_DELIVERY_DAYS = 10;
@@ -221,7 +232,7 @@ export async function getEligibleShippingOptions(
   if (data.result !== true || !Array.isArray(data.data)) throw new Error("Aucun tarif de livraison disponible pour cette destination.");
   return (data.data as CjFreightOption[]).flatMap((option) => {
     const logisticName = typeof option.logisticName === "string" ? option.logisticName.trim() : "";
-    const costUsd = Number(option.logisticPrice);
+    const costUsd = exactMoneyCents(option.totalPostageFee) / 100;
     const deliveryRange = deliveryDayRange(option.logisticAging);
     return logisticName && Number.isFinite(costUsd) && costUsd >= 0 && deliveryRange !== null
       ? [{ logisticName, costUsd, ...deliveryRange }]

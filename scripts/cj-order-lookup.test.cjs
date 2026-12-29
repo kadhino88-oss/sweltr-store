@@ -11,6 +11,16 @@ const mod = { exports: {} };
 vm.runInNewContext(output, { module: mod, exports: mod.exports });
 const { parseCjOrderLookupPayload, isCjOrderPaid } = mod.exports;
 
+test("supplier cents preserve exact decimal prices and reject extra precision", () => {
+  const { exactMoneyCents } = mod.exports;
+  assert.equal(exactMoneyCents(8.55), 855);
+  assert.equal(exactMoneyCents("8.55"), 855);
+  assert.equal(exactMoneyCents("2.43") + exactMoneyCents("6.13"), 856);
+  for (const value of [8.554, undefined, null, "", "6.120", "NaN", -1, 1e20]) {
+    assert.throws(() => exactMoneyCents(value));
+  }
+});
+
 test("malformed CJ lookup is never mistaken for confirmed absence", () => {
   assert.throws(() => parseCjOrderLookupPayload({ result: true, data: null }, "SWELTR-cs_test_123"));
   assert.throws(() => parseCjOrderLookupPayload({ result: true, data: {} }, "SWELTR-cs_test_123"));

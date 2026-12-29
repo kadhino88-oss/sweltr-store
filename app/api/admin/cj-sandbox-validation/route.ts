@@ -2,6 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { normalizeStoreOrder, storeOrderTotalCents } from "@/lib/kit-order";
 import { getStoreShippingDiagnostics } from "@/lib/shipping-quote";
+import { exactMoneyCents } from "@/lib/cj";
 
 export const runtime = "nodejs";
 function response(body: Record<string, unknown>, status = 200) {
@@ -12,7 +13,8 @@ function authorized(req: NextRequest) {
   const expiry = Number(process.env.CJ_DIAGNOSTIC_TOKEN_EXPIRES_AT);
   const supplied = req.headers.get("x-admin-secret") || "";
   const a = Buffer.from(expected), b = Buffer.from(supplied);
-  return Boolean(expected) && Number.isFinite(expiry) && Date.now() < expiry
+  return Boolean(expected) && Number.isSafeInteger(expiry) && Date.now() < expiry
+    && expiry <= Date.now() + 24 * 60 * 60 * 1000
     && a.length === b.length && timingSafeEqual(a, b);
 }
 
@@ -29,8 +31,9 @@ export async function GET(req: NextRequest) {
   if (!items) return response({ error: "Kit indisponible." }, 503);
   try {
     const quote = await getStoreShippingDiagnostics(items, "CH", "CJPacket Sensitive", "1201");
+    if (!authorized(req)) return response({ error: "Autorisation expirée." }, 401);
     const customerAmountCents = storeOrderTotalCents(items) + quote.shippingAmountCents;
-    const supplierAmountUsdCents = Math.round(quote.supplierCostUsd * 100);
+    const supplierAmountUsdCents = exactMoneyCents(quote.supplierCostUsd);
     const matchesApprovedAmounts = customerAmountCents === 4308 && supplierAmountUsdCents === 855;
     return response({
       action: "quote_preview", customerAmountCents, supplierAmountUsdCents,

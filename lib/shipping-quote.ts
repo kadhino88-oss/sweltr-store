@@ -1,4 +1,4 @@
-import { getCjBalance, getEligibleShippingOptions, getVariantCostAndStock } from "@/lib/cj";
+import { exactMoneyCents, getCjBalance, getEligibleShippingOptions, getVariantCostAndStock } from "@/lib/cj";
 import { storeOrderItems, storeOrderTotalCents, type StoreOrderLine } from "@/lib/kit-order";
 
 export type StoreShippingQuote = {
@@ -35,13 +35,14 @@ async function usdToChfRate() {
   if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)
     || !Number.isFinite(Date.parse(date))
     || new Date(date).toISOString().slice(0, 10) !== date
-    || Date.now() - Date.parse(date) > 7 * 86_400_000
+    || Date.now() - Date.parse(date) > 5 * 86_400_000
     || Date.parse(date) > Date.now()) throw new Error("La date du taux de conversion est invalide ou périmée.");
   return { rate, date };
 }
 
 export async function getStoreShippingDiagnostics(items: StoreOrderLine[], country: string, requestedLogisticName?: string, postalCode?: string): Promise<StoreShippingDiagnostics> {
   if (!/^[A-Z]{2}$/.test(country)) throw new Error("Choisis un pays de livraison valide.");
+  const fx = await usdToChfRate();
   const supplierItems = storeOrderItems(items);
   if (!supplierItems.length) throw new Error("Les articles du panier ne sont pas associés à une variante disponible.");
 
@@ -53,14 +54,16 @@ export async function getStoreShippingDiagnostics(items: StoreOrderLine[], count
     if (!variant || variant.availableQuantity < line.quantity) throw new Error("Un article de ton panier n’est plus disponible. Actualise le panier ou contacte-nous.");
   }
 
-  const productCostUsd = supplierItems.reduce((sum, line) => sum + variants.get(line.vid)!.costUsd * line.quantity, 0);
+  const productCostUsdCents = supplierItems.reduce((sum, line) => sum + exactMoneyCents(variants.get(line.vid)!.costUsd) * line.quantity, 0);
+  if (!Number.isSafeInteger(productCostUsdCents)) throw new Error("Coût fournisseur invalide.");
+  const productCostUsd = productCostUsdCents / 100;
   const rates = await getEligibleShippingOptions(country, supplierItems, postalCode);
   const shipping = requestedLogisticName ? rates.find((option) => option.logisticName === requestedLogisticName) : rates[0];
   if (!shipping) throw new Error("Aucun transporteur n’est actuellement disponible pour cette destination.");
-  const [fx, cjBalance] = await Promise.all([usdToChfRate(), getCjBalance()]);
+  const cjBalance = await getCjBalance();
   const exchangeRate = fx.rate;
   const productCostCents = Math.ceil(productCostUsd * exchangeRate * 100);
-  const requiredWalletUsd = productCostUsd + shipping.costUsd;
+  const requiredWalletUsd = (productCostUsdCents + exactMoneyCents(shipping.costUsd)) / 100;
 
   // 15% buffer for the daily reference rate and freight quote changing between checkout and fulfillment.
   const shippingAmountCents = Math.max(0, Math.ceil(shipping.costUsd * exchangeRate * 1.15 * 100));

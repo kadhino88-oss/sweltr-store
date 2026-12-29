@@ -72,7 +72,7 @@ async function finish(
       `UPDATE store_orders SET state=$2,
        cj_order_id=COALESCE($3,cj_order_id),tracking_number=COALESCE($4,tracking_number),
        tracking_url=COALESCE($5,tracking_url),updated_at=now()
-       WHERE stripe_session_id=$1 AND ($3 IS NULL OR cj_order_id IS NULL OR cj_order_id=$3)
+       WHERE stripe_session_id=$1 AND ($3::text IS NULL OR cj_order_id IS NULL OR cj_order_id=$3::text)
        AND (state<>'captured' OR $2='captured')
        RETURNING stripe_session_id`,
       [job.stripe_session_id, state, supplier?.id ?? null, supplier?.trackingNumber ?? null, supplier?.trackingUrl ?? null],

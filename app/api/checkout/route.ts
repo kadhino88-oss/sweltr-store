@@ -5,7 +5,7 @@ import { normalizeStoreOrder, storeOrderItems, storeOrderTotalCents } from "@/li
 import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
-import { getCjOrderNumber } from "@/lib/cj";
+import { exactMoneyCents, getCjOrderNumber } from "@/lib/cj";
 import { bindCheckoutSession, CheckoutIntentConflictError, findCheckoutAttempt, recordCheckoutQuote } from "@/lib/order-outbox";
 import { getOrderStore } from "@/lib/postgres-runtime";
 import { normalizePostalCode } from "@/lib/postal-code";
@@ -101,7 +101,7 @@ export async function POST(req: NextRequest) {
     await recordCheckoutQuote(store, {
       requestId: suppliedRequestId, amountCents: itemsAmountCents + shippingQuote.shippingAmountCents,
       itemsAmountCents, customerEmailSha256,
-      supplierUsdCents: Math.ceil(shippingQuote.supplierCostUsd * 100), usdToChf: shippingQuote.exchangeRate,
+      supplierUsdCents: exactMoneyCents(shippingQuote.supplierCostUsd), usdToChf: shippingQuote.exchangeRate,
       fxRateDate: shippingQuote.exchangeRateDate,
       cartSnapshot, skuSnapshot,
       destinationCountry: countryCode, postalCode, logisticName: shippingQuote.logisticName, quotedAt,
