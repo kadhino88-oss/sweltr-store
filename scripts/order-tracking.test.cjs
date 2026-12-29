@@ -8,9 +8,10 @@ const ts = require("typescript");
 const source = fs.readFileSync(path.join(__dirname, "../lib/order-tracking.ts"), "utf8");
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const mod = { exports: {} };
-vm.runInNewContext(output, { module: mod, exports: mod.exports });
+vm.runInNewContext(output, { module: mod, exports: mod.exports, require: () => require("./load-reference.cjs") });
 const { acceptCjTrackingUpdate } = mod.exports;
 const update = { messageId: "msg-1", sessionId: "cs_test_123",
+  supplierOrderId: "CJ-123",
   orderNumber: "SWELTR-cs_test_123", trackingNumber: "TRACK-123",
   trackingUrl: "https://www.17track.net/fr?nums=TRACK-123", orderStatus: "SHIPPED" };
 
@@ -22,7 +23,7 @@ function fixture({ prior = null, fail = false } = {}) {
     store: { transaction: async (fn) => {
       const result = await fn({ query: async (sql, params) => {
         calls.push({ sql, params });
-        if (sql.includes("FROM store_orders")) return { rows: [{ stripe_session_id: update.sessionId }] };
+        if (sql.includes("FROM store_orders")) return { rows: [{ stripe_session_id: update.sessionId, cj_order_id: "CJ-123" }] };
         if (sql.includes("FROM cj_events")) return { rows: prior ? [{ stripe_session_id: prior }] : [] };
         if (fail && sql.includes("UPDATE store_orders")) throw new Error("write failed");
         return { rows: [] };
@@ -53,5 +54,6 @@ test("duplicate CJ callback cannot update another session or overwrite tracking"
   const other = fixture({ prior: "cs_test_other" });
   await assert.rejects(acceptCjTrackingUpdate(other.store, update), /another order/);
   assert.equal(other.commits, 0);
+  await assert.rejects(acceptCjTrackingUpdate(same.store, { ...update, supplierOrderId: "CJ-other" }), /identity changed/);
   await assert.rejects(acceptCjTrackingUpdate(same.store, { ...update, orderNumber: "SWELTR-cs_test_other" }), /Invalid/);
 });

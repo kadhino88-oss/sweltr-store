@@ -36,7 +36,7 @@ export interface ImmutableOrderQuote {
 export async function readExactSupplierOrder(
   orderNumber: string, lookup: (orderNumber: string) => Promise<SupplierLookupResult | null>,
 ) {
-  if (!/^SWELTR-cs_[A-Za-z0-9_]+$/.test(orderNumber)) throw new Error("Invalid supplier reference");
+  if (!/^SWELTR-(?:[TL]-[0-9a-f]{40}|cs_(?:test|live)_[A-Za-z0-9_]+)$/.test(orderNumber)) throw new Error("Invalid supplier reference");
   const found = await lookup(orderNumber);
   if (!found) return null;
   if (!found.orderId || found.orderNumber !== orderNumber) throw new Error("Supplier identity mismatch");

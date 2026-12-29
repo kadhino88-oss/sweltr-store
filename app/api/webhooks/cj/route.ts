@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { findCjOrderByOrderNumber, getStripeSessionIdFromCjOrderNumber } from "@/lib/cj";
+import { findCjOrderByOrderNumber } from "@/lib/cj";
+import { getCjReference, isSweltrReference } from "@/lib/cj-reference";
 import { getSafeTrackingUrl, parseCjOrderUpdate, verifyCjWebhookSignature } from "@/lib/cj-webhook";
 import { acceptCjTrackingUpdate } from "@/lib/order-tracking";
 import { getOrderStore } from "@/lib/postgres-runtime";
@@ -32,17 +33,24 @@ export async function POST(req: NextRequest) {
   const event = parseCjOrderUpdate(body);
   if (!event) return response(200);
 
-  const sessionId = getStripeSessionIdFromCjOrderNumber(event.orderNumber);
-  if (!sessionId) return response(200);
+  if (!isSweltrReference(event.orderNumber)) return response(200);
   const store = getOrderStore();
   if (!store) return response(503);
   try {
+    const mapping = await store.transaction(tx => tx.query<{stripe_session_id: string; cj_order_id: string | null}>(
+      "SELECT stripe_session_id,cj_order_id FROM store_orders WHERE cj_order_number=$1", [event.orderNumber]));
+    const mapped = mapping.rows[0];
+    if (!mapped) return response(503);
+    const sessionId = mapped.stripe_session_id;
+    if (event.orderNumber !== getCjReference(sessionId) && event.orderNumber !== `SWELTR-${sessionId}`) return response(503);
     // Read the current supplier order so an old callback cannot overwrite a
     // newer tracking state. An unavailable lookup is retried, never assumed absent.
     const latest = await findCjOrderByOrderNumber(event.orderNumber);
     if (!latest || latest.orderNumber !== event.orderNumber) return response(503);
+    if (!mapped.cj_order_id || mapped.cj_order_id !== latest.orderId) return response(503);
     await acceptCjTrackingUpdate(store, {
       messageId: event.messageId, sessionId, orderNumber: event.orderNumber,
+      supplierOrderId: latest.orderId,
       ...(latest.orderStatus ? { orderStatus: latest.orderStatus } : {}),
       ...(latest.trackingNumber ? {
         trackingNumber: latest.trackingNumber,

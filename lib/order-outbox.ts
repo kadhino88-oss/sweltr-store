@@ -1,3 +1,4 @@
+import { getCjReference } from "@/lib/cj-reference";
 /** Transaction boundary supplied by a Postgres adapter; no global connection is created here. */
 export interface SqlTx {
   query<T extends Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: T[] }>;
@@ -135,7 +136,7 @@ export async function acceptAuthorizedCheckout(store: SqlStore, eventId: string,
         proof.cartSnapshot, proof.logisticName, proof.captureBefore, proof.postalCode],
     );
     if (!quote.rows.length) throw new Error("Authorized checkout differs from immutable quote");
-    const orderNumber = `SWELTR-${sessionId}`;
+    const orderNumber = getCjReference(sessionId);
     await tx.query(
       `INSERT INTO store_orders(stripe_session_id,cj_order_number,checkout_request_id) VALUES ($1,$2,$3)
        ON CONFLICT (stripe_session_id) DO NOTHING`, [sessionId, orderNumber, quote.rows[0].request_id],

@@ -11,12 +11,13 @@
  * pas activés. Une fois prêt, le webhook paie la commande CJ avec le solde SWELTR.
  */
 
+import { getCjReference } from "@/lib/cj-reference";
 export const CJ_API_BASE_URL = "https://developers.cjdropshipping.com/api2.0/v1";
 
 // Keep the Stripe session id in CJ's store-order reference so that signed CJ
 // order/logistics callbacks can be mapped back to the customer's Stripe session.
 export function getCjOrderNumber(stripeSessionId: string) {
-  return `SWELTR-${stripeSessionId}`;
+  return getCjReference(stripeSessionId);
 }
 
 export function getStripeSessionIdFromCjOrderNumber(orderNumber: string) {

@@ -8,7 +8,7 @@ const ts = require("typescript");
 const source = fs.readFileSync(path.join(__dirname, "../lib/cj.ts"), "utf8");
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const mod = { exports: {} };
-vm.runInNewContext(output, { module: mod, exports: mod.exports });
+vm.runInNewContext(output, { module: mod, exports: mod.exports, require: () => require("./load-reference.cjs") });
 const { parseCjOrderLookupPayload, isCjOrderPaid } = mod.exports;
 
 test("supplier cents preserve exact decimal prices and reject extra precision", () => {

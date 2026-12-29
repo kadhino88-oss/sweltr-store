@@ -18,7 +18,7 @@ test("CJ callbacks authenticate the exact raw body with a timing-safe HMAC check
 test("CJ order references resolve to Stripe sessions and reject non-SWELTR orders", () => {
   const cj = read("lib/cj.ts");
   const checkout = read("app/api/checkout/route.ts");
-  assert.match(cj, /return `SWELTR-\$\{stripeSessionId\}`/);
+  assert.match(cj, /return getCjReference\(stripeSessionId\)/);
   assert.match(cj, /getStripeSessionIdFromCjOrderNumber/);
   assert.match(cj, /cs_\(\?:live\|test\)/);
   assert.match(checkout, /cjOrderNumber: getCjOrderNumber\(session\.id\)/);

@@ -8,7 +8,7 @@ const ts = require("typescript");
 const source = fs.readFileSync(path.join(__dirname, "../lib/order-outbox.ts"), "utf8");
 const output = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
 const moduleObject = { exports: {} };
-vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports });
+vm.runInNewContext(output, { module: moduleObject, exports: moduleObject.exports, require: () => require("./load-reference.cjs") });
 const { acceptAuthorizedCheckout, findCheckoutAttempt, recordCheckoutQuote, bindCheckoutSession, recordSupplierPaymentReference, claimOrderJob, recordSupplierOrder, quarantineExpiredExternalJobs, blockAmbiguousSupplierResult } = moduleObject.exports;
 const proof = { paymentIntentId: "pi_test_123", amountCents: 3699, currency: "chf", cartSnapshot: "[]", postalCode: "1201",
   logisticName: "CJPacket Ordinary", captureBefore: Date.now() + 600000 };
