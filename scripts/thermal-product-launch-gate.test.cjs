@@ -19,7 +19,7 @@ test("live checkout requires sales approval and validated automatic CJ payment",
   assert.match(readiness, /STORE_SALES_ENABLED === "true"/);
   assert.match(readiness, /ORDER_PIPELINE_VALIDATED === "true"/);
   assert.match(read("lib/cj.ts"), /process\.env\.ORDER_PIPELINE_VALIDATED !== "true"/);
-  assert.match(readiness, /CJ_AUTO_PAY === "true"/);
+  assert.match(readiness, /CJ_API_WALLET_PAYMENT_ENABLED === "true"/);
   assert.match(readiness, /CJ_PAYMENT_FLOW_VALIDATED === "true"/);
   assert.match(read("lib/stripe-event-intake.ts"), /checkout\.session\.async_payment_succeeded/);
   assert.match(read("app/api/webhooks/stripe/route.ts"), /acceptAuthorizedCheckout/);
@@ -35,12 +35,21 @@ test("sales stay closed when the transactional order pipeline is absent", () => 
   const { isStoreFulfillmentReady } = module.exports;
   const previouslySufficient = {
     STORE_SALES_ENABLED: "true",
-    CJ_AUTO_PAY: "true",
+    CJ_API_WALLET_PAYMENT_ENABLED: "true",
     CJ_PAYMENT_FLOW_VALIDATED: "true",
+    CJ_API_STORE_NAME: "SWELTR",
   };
   assert.equal(isStoreFulfillmentReady(previouslySufficient), false);
   assert.equal(isStoreFulfillmentReady({ ...previouslySufficient, ORDER_PIPELINE_VALIDATED: "false" }), false);
   assert.equal(isStoreFulfillmentReady({ ...previouslySufficient, ORDER_PIPELINE_VALIDATED: "true" }), true);
+  assert.equal(isStoreFulfillmentReady({ ...previouslySufficient, CJ_API_STORE_NAME: "" }), false);
+});
+
+test("CJ API orders are pinned to an explicit store and cannot silently use the account default", () => {
+  const cj = read("lib/cj.ts");
+  assert.match(cj, /CJ_API_STORE_NAME must name the intended API store/);
+  assert.match(cj, /storeName,\s*\.\.\./);
+  assert.match(read("lib/fulfillment-readiness.ts"), /isCjApiStoreConfigured\(env\)/);
 });
 
 test("legacy direct thermal checkout endpoint stays closed; curated products use the store cart", () => {

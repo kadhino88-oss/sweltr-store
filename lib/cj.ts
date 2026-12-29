@@ -442,8 +442,12 @@ export async function createCjOrder(
   shipping: CjShippingInfo,
   products: CjLineItem[],
   logisticName?: string,
-  options: { isSandbox?: boolean } = {},
+  options: { isSandbox?: boolean; storeName?: string } = {},
 ) {
+  const storeName = (options.storeName ?? process.env.CJ_API_STORE_NAME)?.trim();
+  if (!storeName || storeName.length > 50 || /[\r\n\t]/.test(storeName)) {
+    throw new Error("CJ_API_STORE_NAME must name the intended API store");
+  }
   const token = await getAccessToken();
   const selectedLogisticName = await getCheapestAvailableLogistics(shipping.shippingCountryCode, products, logisticName);
   const shippingCountry = new Intl.DisplayNames(["en"], { type: "region" }).of(shipping.shippingCountryCode)
@@ -475,6 +479,7 @@ export async function createCjOrder(
       fromCountryCode: "CN",
       platform: "api",
       orderFlow: 1,
+      storeName,
       ...(options.isSandbox ? { isSandbox: 1 } : {}),
       products,
     }),

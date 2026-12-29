@@ -8,6 +8,7 @@ import type { CjLineItem, CjShippingInfo } from "@/lib/cj";
 import type { SqlStore } from "@/lib/order-outbox";
 import type { OrderWorkerProviders } from "@/lib/order-worker";
 import { getCaptureBeforeMs } from "@/lib/stripe-capture-deadline";
+import { isCjApiStoreConfigured } from "@/lib/fulfillment-readiness";
 import { verifyFinancialProof, type ImmutableOrderQuote } from "@/lib/order-provider-readonly";
 
 type StoredOrder = {
@@ -93,7 +94,8 @@ export function makeOrderWorkerProviders(store: SqlStore, stripe: Stripe): Order
   const allowExternalWrites = process.env.ORDER_WORKER_EXTERNAL_WRITES_ENABLED === "true"
     && process.env.ORDER_PIPELINE_VALIDATED === "true"
     && process.env.CJ_PAYMENT_FLOW_VALIDATED === "true"
-    && process.env.CJ_AUTO_PAY === "true"
+    && process.env.CJ_API_WALLET_PAYMENT_ENABLED === "true"
+    && isCjApiStoreConfigured(process.env)
     && (sandbox || process.env.STORE_SALES_ENABLED === "true");
 
   async function stripeObjects(sessionId: string) {
