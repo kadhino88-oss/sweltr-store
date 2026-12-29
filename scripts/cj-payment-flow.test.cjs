@@ -85,13 +85,11 @@ test("CJ sandbox validation is time-limited, authenticated, and uses simulated p
   const cj = read("lib/cj.ts");
   assert.match(route, /CJ_DIAGNOSTIC_TOKEN_EXPIRES_AT/);
   assert.match(route, /timingSafeEqual/);
-  assert.match(route, /isSandbox: true/);
-  assert.match(route, /payCjOrder\(prepared\.shipmentOrderId, prepared\.payId, \{ isSandbox: true \}\)/);
-  assert.match(route, /const countryCode = "US"/);
-  assert.match(route, /shippingCountryCode: countryCode/);
-  assert.match(route, /supplierAmountUsdCents !== 855/);
-  assert.ok(route.indexOf("supplierAmountUsdCents !== 855") < route.indexOf("await createCjOrder("));
-  assert.match(route, /customerAmountCents = 4308/);
+  assert.match(route, /PILOT_RUN_NOT_ENABLED/);
+  assert.match(route, /customerAmountCents === 4308 && supplierAmountUsdCents === 855/);
+  assert.match(route, /storeOrderTotalCents\(items\) \+ quote.shippingAmountCents/);
+  assert.match(route, /"CH", "CJPacket Sensitive", "1201"/);
+  assert.doesNotMatch(route, /createCjOrder|payCjOrder|prepareCjOrderForPayment/);
   assert.match(cj, /shopping\/sandbox\/simulatePay/);
   assert.doesNotMatch(route, /paymentIntents\.capture|checkout\.sessions\.create/);
 });
