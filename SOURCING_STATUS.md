@@ -132,3 +132,27 @@ Conserver les huit produits actuellement présents dans la collection hiver. Ne 
 - Stocks et expéditions : relevés documentés pour la couverture vers CH et une variante du pyjama-plaid vers FR/UK/CA/US ; les autres produits et destinations ne sont pas tous confirmés.
 - Ensemble thermique noir épais : NON VALIDÉ.
 - Aucun achat ni paiement fournisseur effectué.
+
+## Mise à jour de sourcing du 29 décembre 2026 — variantes de chaussettes et d’écharpe
+
+Contrôles en lecture seule via l’API CJ connectée. Ces observations sont ponctuelles et ne remplacent pas une vérification de stock au moment d’un devis ou d’une commande.
+
+### Chaussettes thermiques
+- Variantes SWELTR reliées aux nouvelles couleurs noires et blanches : noir `CJWZ223144309IR`, VID `2412030748231606000`, 9 unités CJ physiques ; blanc `CJWZ223144315OL`, VID `2412030748231606900`, 11 unités CJ physiques. Les stocks usine ne sont pas comptés comme stock CJ.
+- Le prix affiché par SWELTR reste 10,00 CHF. Le kit Grand Froid emploie la variante noire.
+- Les devis précédemment relevés respectent 10 jours pour les codes postaux contrôlés CH 1201, US 10001, CA M5V 2T6 et GB SW1A 1AA. Ils restent indicatifs et les frais sont recalculés à destination.
+
+### Écharpe chauffante USB
+- Fiche CJ exacte : https://www.cjdropshipping.com/product/heating-scarf-usb-electric-heated-neck-wrap-heating-pad-pain-relief-three-gear-temperature-control-neck-warmer-for-women-men-p-2410090540211619700.html ; PID `2410090540211619700` ; SKU produit `CJYD2155152`.
+- Variantes noires et grises reliées à SWELTR : noir `CJYD215515203CX`, VID `2410090540221611000` ; gris `CJYD215515201AZ`, VID `2410090540221610200`. Au contrôle, chacune avait 1 unité physique CJ en Chine. Les grandes quantités affichées provenaient du stock usine et ne sont pas considérées disponibles.
+- Prix fournisseur observé : 4,53 USD par variante. Le prix public SWELTR reste 16,00 CHF. Le kit Duo et le Kit Grand Froid utilisent le noir. Avec une seule unité noire observée, ces kits ne peuvent pas être considérés comme approvisionnables en volume et tout devis/commande doit refaire un contrôle de stock.
+- La fiche indique une alimentation de 5 V, une puissance de 4 W, trois réglages de température annoncés à 42, 48 et 55 °C, et un colis contenant une écharpe. La source USB n’est pas incluse. Ces données sont reprises comme caractéristiques fournisseur, sans promesse médicale. Entretien et précautions doivent suivre la notice fournie avec l’article.
+- Devis de fret combiné CJ observés le 29 décembre 2026. Pour une unité de chaque ligne du kit, les coûts sont des estimations fournisseur en USD et les délais sont des plages estimées.
+
+| Panier testé | CH 1201 | US 10001 | CA M5V 2T6 | GB SW1A 1AA |
+| --- | --- | --- | --- | --- |
+| Écharpe noire seule | CJPacket Sensitive, 5–10 jours, 8,02 USD | CJPacket Ordinary, 4–9 jours, 7,80 USD | CJPacket Ordinary, 4–7 jours, 5,72 USD | CJPacket Ordinary, 4–9 jours, 4,95 USD |
+| Duo, gants beige + écharpe noire | CJPacket Sensitive, 5–10 jours, 9,68 USD | YunExpress Ordinary, 4–7 jours, 9,13 USD | CJPacket Ordinary, 4–7 jours, 6,57 USD | YunExpress Ordinary, 4–7 jours, 5,84 USD |
+| Kit Grand Froid, gants beige + écharpe noire + chaussettes noires | CJPacket Sensitive, 5–10 jours, 12,17 USD | YunExpress Ordinary, 4–7 jours, 11,40 USD | CJPacket Ordinary, 4–7 jours, 7,92 USD | YunExpress Ordinary, 4–7 jours, 7,25 USD |
+
+Ces simulations montrent des options de fret sous 10 jours estimés pour quatre codes postaux de test uniquement. Elles ne valident pas tous les pays, adresses, taxes, coûts de change, frais Stripe ou la marge nette. Les quantités physiques disponibles restent très basses. Le checkout de production et les ventes demeurent fermés.

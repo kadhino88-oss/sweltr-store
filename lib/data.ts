@@ -17,7 +17,7 @@ export type Tier = {
 // Visuels de la collection hiver SWELTR.
 export const PRODUCT_IMAGES = {
   winterGloves: "/images/catalog/winter-gloves-colors.webp",
-  heatedScarf: "/images/catalog/product-8a5d97402aa6.jpg",
+  heatedScarf: "/images/catalog/heated-scarf-black.jpg",
   thermalSocks: "/images/catalog/thermal-socks-black.jpg",
 };
 
@@ -30,12 +30,8 @@ export const WINTER_GLOVES_GALLERY = [
 
 // Galerie de l’écharpe chauffante.
 export const HEATED_SCARF_GALLERY = [
-  "/images/catalog/product-8a5d97402aa6.jpg",
-  "/images/catalog/product-9a661085539e.jpg",
-  "/images/catalog/product-209fb4e6eadb.jpg",
-  "/images/catalog/product-9636159893f8.jpg",
-  "/images/catalog/product-9b20be5c7876.jpg",
-  "/images/catalog/product-45ce274ff496.jpg",
+  "/images/catalog/heated-scarf-black.jpg",
+  "/images/catalog/heated-scarf-gray.jpg",
 ];
 
 // Galerie des chaussettes thermiques.

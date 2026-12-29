@@ -89,6 +89,8 @@ test("newly verified product variants are allowlisted for live stock and freight
   const cj = read("lib/cj.ts");
   for (const variantId of [
     "2410100547241619400",
+    "2410090540221610200",
+    "2410090540221611000",
     "1729442345210359808",
     "1836583268918382602",
     "1836583268918382603",
@@ -120,4 +122,20 @@ test("thermal socks use the freshly verified CJ variants and accurate local prod
   assert.match(socks, /thermal-socks-white\.jpg/);
   assert.match(kits, /thermal-socks-black\.jpg/);
   assert.match(order, /trio:[\s\S]*?2412030748231606000/);
+});
+
+test("heated scarf only offers verified physical colors and both kits use a stocked scarf variant", () => {
+  const products = read("lib/winter-products.ts");
+  const kits = read("lib/data.ts");
+  const order = read("lib/kit-order.ts");
+  const scarf = products.slice(products.indexOf('slug: "echarpe-chauffante"'), products.indexOf('slug: "chaussettes-thermiques"'));
+  assert.match(scarf, /retailPrice: 16\.00/);
+  assert.match(scarf, /2410090540221611000/);
+  assert.match(scarf, /2410090540221610200/);
+  assert.match(scarf, /source d’alimentation USB n’est pas incluse/);
+  assert.match(scarf, /heated-scarf-black\.jpg/);
+  assert.match(scarf, /heated-scarf-gray\.jpg/);
+  assert.match(kits, /heatedScarf: "\/images\/catalog\/heated-scarf-black\.jpg"/);
+  assert.match(order, /duo:[\s\S]*?2410090540221611000/);
+  assert.match(order, /trio:[\s\S]*?2410090540221611000/);
 });
