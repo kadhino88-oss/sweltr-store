@@ -17,7 +17,7 @@ function harness({ env = {}, action = null, failure = false } = {}) {
   const entry = { runOrderWorkerTick: async () => {
     calls.push("run");
     if (failure) throw new Error("dependencies unavailable");
-    return { processed: action !== null, action };
+    return { processed: action !== null, actions: action === null ? [] : [action] };
   } };
   vm.runInNewContext(output, {
     module: moduleObject,
@@ -59,7 +59,7 @@ test("authenticated endpoint invokes exactly one durable worker job", async () =
   const result = await x.get(req("Bearer qa-only"));
   assert.equal(result.status, 200);
   assert.equal(result.body.processed, true);
-  assert.equal(result.body.action, "reconcile_cj");
+  assert.deepEqual(Array.from(result.body.actions), ["reconcile_cj"]);
   assert.equal(x.calls.length, 1);
 });
 
