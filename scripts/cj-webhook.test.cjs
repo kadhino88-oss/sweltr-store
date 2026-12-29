@@ -18,24 +18,23 @@ test("CJ callbacks authenticate the exact raw body with a timing-safe HMAC check
 test("CJ order references resolve to Stripe sessions and reject non-SWELTR orders", () => {
   const cj = read("lib/cj.ts");
   const checkout = read("app/api/checkout/route.ts");
-  assert.match(cj, /return `SWELTR-\$\{stripeSessionId\}`/);
+  assert.match(cj, /return getCjReference\(stripeSessionId\)/);
   assert.match(cj, /getStripeSessionIdFromCjOrderNumber/);
   assert.match(cj, /cs_\(\?:live\|test\)/);
   assert.match(checkout, /cjOrderNumber: getCjOrderNumber\(session\.id\)/);
 });
 
-test("valid CJ events are acknowledged quickly and persist idempotent tracking metadata", () => {
+test("valid CJ events are acknowledged only after the durable tracking transaction", () => {
   const route = read("app/api/webhooks/cj/route.ts");
   const helper = read("lib/cj-webhook.ts");
   const success = read("app/succes/page.tsx");
-  assert.match(route, /after\(async \(\) =>/);
-  assert.match(route, /session\.metadata\?\.cjOrderNumber !== orderNumber/);
-  assert.match(route, /session\.metadata\?\.cjLastMessageId === messageId/);
-  assert.match(route, /stripe\.checkout\.sessions\.update\(sessionId, \{ metadata \}\)/);
-  assert.match(route, /cjTrackingNumber/);
-  assert.match(route, /cjDeliveryIssue/);
+  assert.match(route, /await acceptCjTrackingUpdate\(store/);
+  assert.doesNotMatch(route, /after\(async \(\) =>/);
+  assert.match(route, /return response\(503\)/);
+  assert.match(route, /getOrderStore\(\)/);
+  assert.doesNotMatch(route, /stripe\.checkout\.sessions\.update/);
   assert.match(helper, /storeOrderNumbers/);
   assert.match(helper, /trackingStatus/);
-  assert.match(success, /session\.metadata\?\.cjTrackingNumber/);
+  assert.match(success, /order\.state !== "captured"/);
   assert.match(success, /getSafeTrackingUrl/);
 });

@@ -17,10 +17,30 @@ test("Stripe checkout remains blocked in every mode until store release approval
 test("live checkout requires sales approval and validated automatic CJ payment", () => {
   const readiness = read("lib/fulfillment-readiness.ts");
   assert.match(readiness, /STORE_SALES_ENABLED === "true"/);
+  assert.match(readiness, /ORDER_PIPELINE_VALIDATED === "true"/);
+  assert.match(read("lib/cj.ts"), /process\.env\.ORDER_PIPELINE_VALIDATED !== "true"/);
   assert.match(readiness, /CJ_AUTO_PAY === "true"/);
   assert.match(readiness, /CJ_PAYMENT_FLOW_VALIDATED === "true"/);
-  assert.match(read("app/api/webhooks/stripe/route.ts"), /checkout\.session\.async_payment_succeeded/);
-  assert.match(read("app/api/webhooks/stripe/route.ts"), /isCjOrderPaid/);
+  assert.match(read("lib/stripe-event-intake.ts"), /checkout\.session\.async_payment_succeeded/);
+  assert.match(read("app/api/webhooks/stripe/route.ts"), /acceptAuthorizedCheckout/);
+});
+
+test("sales stay closed when the transactional order pipeline is absent", () => {
+  const ts = require("typescript");
+  const vm = require("node:vm");
+  const source = read("lib/fulfillment-readiness.ts");
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+  const module = { exports: {} };
+  vm.runInNewContext(compiled, { module, exports: module.exports });
+  const { isStoreFulfillmentReady } = module.exports;
+  const previouslySufficient = {
+    STORE_SALES_ENABLED: "true",
+    CJ_AUTO_PAY: "true",
+    CJ_PAYMENT_FLOW_VALIDATED: "true",
+  };
+  assert.equal(isStoreFulfillmentReady(previouslySufficient), false);
+  assert.equal(isStoreFulfillmentReady({ ...previouslySufficient, ORDER_PIPELINE_VALIDATED: "false" }), false);
+  assert.equal(isStoreFulfillmentReady({ ...previouslySufficient, ORDER_PIPELINE_VALIDATED: "true" }), true);
 });
 
 test("legacy direct thermal checkout endpoint stays closed; curated products use the store cart", () => {

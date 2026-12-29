@@ -11,12 +11,13 @@
  * pas activés. Une fois prêt, le webhook paie la commande CJ avec le solde SWELTR.
  */
 
+import { getCjReference } from "@/lib/cj-reference";
 export const CJ_API_BASE_URL = "https://developers.cjdropshipping.com/api2.0/v1";
 
 // Keep the Stripe session id in CJ's store-order reference so that signed CJ
 // order/logistics callbacks can be mapped back to the customer's Stripe session.
 export function getCjOrderNumber(stripeSessionId: string) {
-  return `SWELTR-${stripeSessionId}`;
+  return getCjReference(stripeSessionId);
 }
 
 export function getStripeSessionIdFromCjOrderNumber(orderNumber: string) {
@@ -163,8 +164,19 @@ export type CjLineItem = {
 export type CjFreightOption = {
   logisticName?: unknown;
   logisticPrice?: unknown;
+  totalPostageFee?: unknown;
   logisticAging?: unknown;
 };
+
+export function exactMoneyCents(value: unknown): number {
+  if (typeof value !== "string" && typeof value !== "number") throw new Error("Invalid monetary amount");
+  const text = String(value);
+  if (!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(text)) throw new Error("Monetary precision exceeds cents");
+  const [whole, fraction = ""] = text.split(".");
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+  if (!Number.isSafeInteger(cents)) throw new Error("Monetary amount out of range");
+  return cents;
+}
 
 export type EligibleCjFreight = { logisticName: string; costUsd: number; minDays: number; maxDays: number };
 export const MAX_DELIVERY_DAYS = 10;
@@ -191,9 +203,22 @@ export function maxDeliveryDaysForCountry(countryCode: string): number {
     : MAX_EXTENDED_DELIVERY_DAYS;
 }
 
+export function physicalCjChinaStock(inventories: Array<Record<string, unknown>>): number {
+  const seen = new Set<string>();
+  return inventories.reduce((total, row) => {
+    if (row.countryCode !== "CN") return total;
+    if (typeof row.stockId !== "string" || !row.stockId.trim()) return total;
+    if (seen.has(row.stockId)) throw new Error("Duplicate CJ warehouse inventory");
+    seen.add(row.stockId);
+    const quantity = Number(row.cjInventory);
+    return total + (Number.isSafeInteger(quantity) && quantity > 0 ? quantity : 0);
+  }, 0);
+}
+
 export async function getEligibleShippingOptions(
   destinationCountryCode: string,
   products: CjLineItem[],
+  postalCode?: string,
 ): Promise<EligibleCjFreight[]> {
   const token = await getAccessToken();
   const res = await fetchCj(CJ_API_BASE_URL + "/logistic/freightCalculate", {
@@ -202,6 +227,7 @@ export async function getEligibleShippingOptions(
     body: JSON.stringify({
       startCountryCode: "CN",
       endCountryCode: destinationCountryCode,
+      ...(postalCode ? { zip: postalCode } : {}),
       products: products.map(({ vid, quantity }) => ({ vid, quantity })),
     }),
     cache: "no-store",
@@ -211,7 +237,7 @@ export async function getEligibleShippingOptions(
   if (data.result !== true || !Array.isArray(data.data)) throw new Error("Aucun tarif de livraison disponible pour cette destination.");
   return (data.data as CjFreightOption[]).flatMap((option) => {
     const logisticName = typeof option.logisticName === "string" ? option.logisticName.trim() : "";
-    const costUsd = Number(option.logisticPrice);
+    const costUsd = exactMoneyCents(option.totalPostageFee) / 100;
     const deliveryRange = deliveryDayRange(option.logisticAging);
     return logisticName && Number.isFinite(costUsd) && costUsd >= 0 && deliveryRange !== null
       ? [{ logisticName, costUsd, ...deliveryRange }]
@@ -229,6 +255,9 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   if (!res.ok) throw new Error("Impossible de vérifier la disponibilité d’un article.");
   const result = await res.json() as { result?: boolean; data?: Record<string, unknown> };
   if (!result.result || !result.data || result.data.vid !== vid) throw new Error("Référence d’article indisponible.");
+  if (vid === "1715565863660687360" && result.data.variantSku !== "CJYD187607403CX") {
+    throw new Error("SKU de la variante Solo beige non confirmé.");
+  }
   const expectedProductPattern: Record<string, RegExp> = {
     "1715565863660687360": /glove|mitten/i,
     "1715565863715213312": /glove|mitten/i,
@@ -262,9 +291,9 @@ export async function getVariantCostAndStock(vid: string): Promise<{ costUsd: nu
   const productResult = await productResponse.json() as { result?: boolean; data?: Record<string, unknown> };
   const productName = typeof productResult.data?.productNameEn === "string" ? productResult.data.productNameEn : "";
   if (!productResult.result || !expectedName.test(productName)) throw new Error("La référence choisie ne correspond pas au produit attendu.");
-  const costUsd = Number(result.data.variantSellPrice);
+  const costUsd = exactMoneyCents(result.data.variantSellPrice) / 100;
   const inventories = Array.isArray(result.data.inventories) ? result.data.inventories as Array<Record<string, unknown>> : [];
-  const availableQuantity = inventories.reduce((total, row) => total + Math.max(0, Number(row.totalInventory) || 0), 0);
+  const availableQuantity = physicalCjChinaStock(inventories);
   if (!Number.isFinite(costUsd) || costUsd <= 0) throw new Error("Prix d’achat temporairement indisponible.");
   return { costUsd, availableQuantity };
 }
@@ -307,6 +336,7 @@ export async function findCjOrderByOrderNumber(
   orderNumber: string,
 ): Promise<{
   orderId: string;
+  orderNumber: string;
   orderCode?: string;
   shipmentOrderId?: string;
   trackingNumber?: string;
@@ -344,20 +374,26 @@ export async function findCjOrderByOrderNumber(
     throw new Error("Réponse de recherche de commande CJ invalide.");
   }
 
+  return parseCjOrderLookupPayload(data, orderNumber);
+}
+
+/** A malformed successful lookup is not proof that an order is absent. */
+export function parseCjOrderLookupPayload(
+  data: { result?: boolean; message?: string; data?: unknown }, orderNumber: string,
+) {
   if (!data.result) {
     throw new Error(`Échec de recherche de commande CJ : ${data.message || "réponse invalide"}`);
   }
+  if (!Array.isArray(data.data) || !data.data.every((row) =>
+    row && typeof row === "object" && !Array.isArray(row))) {
+    throw new Error("Réponse de recherche de commande CJ sans liste de commandes valide.");
+  }
+  const orders = data.data as Array<Record<string, unknown>>;
 
-  const orders = Array.isArray(data.data)
-    ? data.data as Array<Record<string, unknown>>
-    : [];
-
-  const existing = orders.find((item) =>
-    item.orderNum === orderNumber
-    || item.orderNumber === orderNumber
-    || item.orderId === orderNumber
-    || item.cjOrderId === orderNumber
-  );
+  const byStoreReference = orderNumber.startsWith("SWELTR-");
+  const existing = orders.find((item) => byStoreReference
+    ? item.orderNum === orderNumber || item.orderNumber === orderNumber
+    : item.orderId === orderNumber || item.cjOrderId === orderNumber);
 
   if (!existing) return null;
 
@@ -384,6 +420,8 @@ export async function findCjOrderByOrderNumber(
 
   return {
     orderId,
+    orderNumber: typeof existing.orderNum === "string" ? existing.orderNum
+      : typeof existing.orderNumber === "string" ? existing.orderNumber : orderNumber,
     ...(shipmentOrderId ? { shipmentOrderId } : {}),
     ...(trackingNumber ? { trackingNumber } : {}),
     ...(trackingUrl ? { trackingUrl } : {}),
@@ -396,7 +434,7 @@ export async function findCjOrderByOrderNumber(
 }
 
 export function isCjOrderPaid(orderStatus?: string) {
-  return ["PAID", "PENDING", "PROCESSING", "UNSHIPPED", "SHIPPED", "DELIVERED"]
+  return ["PAID", "UNSHIPPED", "SHIPPED", "DELIVERED"]
     .includes((orderStatus || "").trim().toUpperCase());
 }
 
@@ -603,9 +641,12 @@ export async function payCjOrder(shipmentOrderId: string, payId?: string, option
   // Safety gate: createOrderV2 alone is not the complete CJ fulfillment/payment flow.
   // Do not allow a real balance debit until the full CJ flow has been implemented
   // and verified against a real test order and the returned parent/payment IDs.
-  if (!options.isSandbox && process.env.CJ_PAYMENT_FLOW_VALIDATED !== "true") {
+  if (!options.isSandbox && (
+    process.env.CJ_PAYMENT_FLOW_VALIDATED !== "true"
+    || process.env.ORDER_PIPELINE_VALIDATED !== "true"
+  )) {
     throw new Error(
-      "Paiement automatique CJ bloqué : définir CJ_PAYMENT_FLOW_VALIDATED=true uniquement après validation complète du flux CJ."
+      "Paiement automatique CJ bloqué : pipeline transactionnel et flux fournisseur non validés."
     );
   }
 

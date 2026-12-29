@@ -1,11 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createHash } from "node:crypto";
 import { getStripeClient, getStripeErrorDetails } from "@/lib/stripe";
-import { normalizeStoreOrder } from "@/lib/kit-order";
+import { normalizeStoreOrder, storeOrderItems, storeOrderTotalCents } from "@/lib/kit-order";
 import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
-import { getCjOrderNumber } from "@/lib/cj";
-import { randomBytes } from "node:crypto";
+import { exactMoneyCents, getCjOrderNumber } from "@/lib/cj";
+import { bindCheckoutSession, CheckoutIntentConflictError, findCheckoutAttempt, recordCheckoutQuote } from "@/lib/order-outbox";
+import { getOrderStore } from "@/lib/postgres-runtime";
+import { normalizePostalCode } from "@/lib/postal-code";
 
 export async function POST(req: NextRequest) {
   let body: unknown;
@@ -45,6 +48,8 @@ export async function POST(req: NextRequest) {
   if (!(SHIPPING_COUNTRIES as readonly string[]).includes(countryCode)) {
     return NextResponse.json({ error: "Choisis un pays de livraison valide." }, { status: 400 });
   }
+  const postalCode = normalizePostalCode(countryCode, (body as Record<string, unknown>).postalCode);
+  if (!postalCode) return NextResponse.json({ error: "Saisis un code postal valide pour la livraison." }, { status: 400 });
 
   if (!isStoreFulfillmentReady()) {
     return NextResponse.json(
@@ -56,6 +61,9 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const store = getOrderStore();
+  if (!store) return NextResponse.json({ code: "ORDER_STORE_UNAVAILABLE" }, { status: 503 });
+
   const stripe = getStripeClient();
   if (!stripe) {
     console.error("Stripe checkout indisponible : STRIPE_SECRET_KEY n'est pas configurée.");
@@ -63,12 +71,50 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const shippingQuote = await createStoreShippingQuote(items, countryCode);
+    const cartSnapshot = JSON.stringify(items.map((item) => item.kind === "kit"
+      ? { tierId: item.tierId, quantity: item.quantity }
+      : { productSlug: item.productSlug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity }));
+    const skuSnapshot = JSON.stringify(storeOrderItems(items));
+    const itemsAmountCents = storeOrderTotalCents(items);
+    const customerEmailSha256 = createHash("sha256").update(customerEmail.toLowerCase()).digest("hex");
+    const prior = await findCheckoutAttempt(store, suppliedRequestId, cartSnapshot, skuSnapshot, itemsAmountCents, countryCode, postalCode, customerEmailSha256);
+    if (prior) {
+      if (!prior.sessionId) return NextResponse.json({
+        code: "CHECKOUT_RECONCILIATION_REQUIRED",
+        error: "Ce paiement doit être vérifié avant un nouvel essai. Contacte le service client.",
+      }, { status: 409 });
+      const session = await stripe.checkout.sessions.retrieve(prior.sessionId);
+      if (session.status !== "open" || !session.url || session.expires_at * 1000 <= Date.now()
+        || session.customer_email?.toLowerCase() !== customerEmail.toLowerCase()
+        || session.metadata?.cartItems !== cartSnapshot
+        || session.metadata?.destinationCountry !== countryCode
+        || session.metadata?.shippingPostalCode !== postalCode) {
+        return NextResponse.json({
+          code: "CHECKOUT_INTENT_EXPIRED_OR_CHANGED",
+          error: "Cette session de paiement a expiré ou la sélection a changé. Actualise le panier avant de réessayer.",
+        }, { status: 409 });
+      }
+      return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
+    }
+    const shippingQuote = await createStoreShippingQuote(items, countryCode, undefined, postalCode);
+    const quotedAt = Date.now();
+    await recordCheckoutQuote(store, {
+      requestId: suppliedRequestId, amountCents: itemsAmountCents + shippingQuote.shippingAmountCents,
+      itemsAmountCents, customerEmailSha256,
+      supplierUsdCents: exactMoneyCents(shippingQuote.supplierCostUsd), usdToChf: shippingQuote.exchangeRate,
+      fxRateDate: shippingQuote.exchangeRateDate,
+      cartSnapshot, skuSnapshot,
+      destinationCountry: countryCode, postalCode, logisticName: shippingQuote.logisticName, quotedAt,
+    });
+    if (Date.now() - quotedAt >= 15 * 60_000) {
+      return NextResponse.json({ code: "CHECKOUT_QUOTE_EXPIRED" }, { status: 409 });
+    }
     const siteUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
       ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
       : (process.env.SITE_URL || "https://sweltr-store-five.vercel.app");
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
+      expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
       customer_email: customerEmail,
       locale: "auto",
       // Manual capture is only offered for compatible card payments.
@@ -102,14 +148,14 @@ export async function POST(req: NextRequest) {
       metadata: {
         orderType: "store-cart",
         destinationCountry: countryCode,
+        shippingPostalCode: postalCode,
         logisticName: shippingQuote.logisticName,
         shippingAmountCents: String(shippingQuote.shippingAmountCents),
         fxUsdToChf: String(shippingQuote.exchangeRate),
-        cartItems: JSON.stringify(items.map((item) => item.kind === "kit"
-          ? { tierId: item.tierId, quantity: item.quantity }
-          : { productSlug: item.productSlug, ...(item.variantId ? { variantId: item.variantId } : {}), quantity: item.quantity })),
+        fxRateDate: shippingQuote.exchangeRateDate,
+        cartItems: cartSnapshot,
       },
-      integration_identifier: `sweltr-nextjs-${Array.from(randomBytes(8), (byte) => String.fromCharCode(97 + byte % 26)).join("")}`,
+      integration_identifier: `sweltr-nextjs-${suppliedRequestId.replace(/-/g, "")}`,
       shipping_address_collection: { allowed_countries: [countryCode as typeof SHIPPING_COUNTRIES[number]] },
       shipping_options: [{
         shipping_rate_data: {
@@ -129,6 +175,7 @@ export async function POST(req: NextRequest) {
       console.error("Stripe Checkout n'a retourné aucune URL de paiement.");
       return NextResponse.json({ error: "Impossible d’ouvrir la page de paiement. Réessaie plus tard." }, { status: 502 });
     }
+    await bindCheckoutSession(store, suppliedRequestId, session.id);
     // CJ callbacks include our shop order number. Persist the same reference on
     // the Stripe session before returning Checkout so future shipping updates
     // can be linked to this order without exposing customer data in the URL.
@@ -140,6 +187,12 @@ export async function POST(req: NextRequest) {
     });
     return NextResponse.json({ url: session.url }, { headers: { "Cache-Control": "no-store" } });
   } catch (err: unknown) {
+    if (err instanceof CheckoutIntentConflictError) {
+      return NextResponse.json({
+        code: "CHECKOUT_INTENT_CHANGED",
+        error: "La sélection a changé. Actualise le panier avant de réessayer.",
+      }, { status: 409 });
+    }
     console.error("Erreur Stripe Checkout:", getStripeErrorDetails(err));
     return NextResponse.json({ error: "Impossible de démarrer le paiement. Réessaie ou contacte le service client." }, { status: 502 });
   }

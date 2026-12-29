@@ -19,8 +19,7 @@ test("international checkout includes the US, Canada, UK, and the full Stripe co
   assert.match(checkout, /allowed_countries:\s*\[countryCode as typeof SHIPPING_COUNTRIES\[number\]\]/);
   assert.match(checkout, /shipping_options:\s*\[\{/);
   assert.match(checkout, /shippingAmountCents/);
-  assert.match(webhook, /SHIPPING_COUNTRIES as readonly string\[\]/);
-  assert.match(webhook, /refunds\.create/);
+  assert.doesNotMatch(webhook, /createCjOrder|payCjOrder/);
   assert.match(header, /International/);
 });
 

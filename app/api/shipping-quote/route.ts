@@ -3,6 +3,7 @@ import { SHIPPING_COUNTRIES } from "@/lib/shipping-countries";
 import { normalizeStoreOrder } from "@/lib/kit-order";
 import { createStoreShippingQuote } from "@/lib/shipping-quote";
 import { isStoreFulfillmentReady } from "@/lib/fulfillment-readiness";
+import { normalizePostalCode } from "@/lib/postal-code";
 
 export const runtime = "nodejs";
 
@@ -20,8 +21,10 @@ export async function POST(req: NextRequest) {
   const items = normalizeStoreOrder(data);
   const country = typeof data.countryCode === "string" ? data.countryCode : "";
   if (!items || !(SHIPPING_COUNTRIES as readonly string[]).includes(country)) return NextResponse.json({ error: "Sélection ou pays invalide." }, { status: 400 });
+  const postalCode = normalizePostalCode(country, data.postalCode);
+  if (!postalCode) return NextResponse.json({ error: "Saisis un code postal valide pour calculer la livraison." }, { status: 400 });
   try {
-    const quote = await createStoreShippingQuote(items, country);
+    const quote = await createStoreShippingQuote(items, country, undefined, postalCode);
     return NextResponse.json({
       shippingAmountCents: quote.shippingAmountCents,
       minDays: quote.minDays,

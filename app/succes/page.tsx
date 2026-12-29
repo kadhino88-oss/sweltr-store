@@ -1,5 +1,5 @@
 import SuccessPageClient from "@/components/SuccessPageClient";
-import { findCjOrderByOrderNumber, getCjOrderNumber, isCjOrderPaid } from "@/lib/cj";
+import { getOrderStore } from "@/lib/postgres-runtime";
 import { getCjTrackingStatusLabel, getSafeTrackingUrl } from "@/lib/cj-webhook";
 import { getStripeClient, getStripeErrorDetails } from "@/lib/stripe";
 
@@ -43,51 +43,32 @@ export default async function SuccesPage({ searchParams }: SuccessPageProps) {
       return <SuccessPageClient status="pending" sessionId={sessionId} />;
     }
 
-    let tracking: { number: string; url: string; carrier?: string; status?: string } | undefined;
-    const savedTrackingNumber = session.metadata?.cjTrackingNumber;
-    if (savedTrackingNumber) {
-      tracking = {
-        number: savedTrackingNumber,
-        url: getSafeTrackingUrl(session.metadata?.cjTrackingUrl, savedTrackingNumber),
-        ...(session.metadata?.cjTrackingCarrier ? { carrier: session.metadata.cjTrackingCarrier } : {}),
-        ...(session.metadata?.cjTrackingStatusLabel
-          ? { status: session.metadata.cjTrackingStatusLabel }
-          : session.metadata?.cjOrderStatusLabel
-            ? { status: session.metadata.cjOrderStatusLabel }
-            : {}),
-      };
+    const store = getOrderStore();
+    if (!store) return <SuccessPageClient status="pending" sessionId={sessionId} />;
+    const result = await store.transaction((tx) => tx.query<{
+      state: string; tracking_number: string | null; tracking_url: string | null;
+      cj_order_status: string | null; delivery_issue: string | null;
+    }>(
+      `SELECT state,tracking_number,tracking_url,cj_order_status,delivery_issue
+       FROM store_orders WHERE stripe_session_id=$1`, [sessionId],
+    ));
+    const order = result.rows[0];
+    if (!order || order.state !== "captured") {
+      return <SuccessPageClient status="pending" sessionId={sessionId} />;
     }
-    const savedProviderPaid = Boolean(session.metadata?.cjOrderStatus && isCjOrderPaid(session.metadata.cjOrderStatus));
-    try {
-      const order = await findCjOrderByOrderNumber(getCjOrderNumber(session.id));
-      if (!order || !isCjOrderPaid(order.orderStatus)) {
-        if (!savedProviderPaid && !tracking) {
-          return <SuccessPageClient status="pending" sessionId={sessionId} />;
-        }
-      }
-      if (order?.trackingNumber) {
-        tracking = {
-          number: order.trackingNumber,
-          url: getSafeTrackingUrl(order.trackingUrl, order.trackingNumber),
-          ...(order.logisticName ? { carrier: order.logisticName } : {}),
-          ...(getCjTrackingStatusLabel(order.trackingStatus) || getCjTrackingStatusLabel(order.orderStatus)
-            ? { status: getCjTrackingStatusLabel(order.trackingStatus) || getCjTrackingStatusLabel(order.orderStatus) }
-            : {}),
-        };
-      }
-    } catch (error: unknown) {
-      console.error("Consultation du suivi CJ indisponible :", getStripeErrorDetails(error));
-      if (!savedProviderPaid && !tracking) {
-        return <SuccessPageClient status="pending" sessionId={sessionId} />;
-      }
-    }
+    const tracking = order.tracking_number ? {
+      number: order.tracking_number,
+      url: getSafeTrackingUrl(order.tracking_url, order.tracking_number),
+      ...(getCjTrackingStatusLabel(order.cj_order_status ?? undefined)
+        ? { status: getCjTrackingStatusLabel(order.cj_order_status ?? undefined) } : {}),
+    } : undefined;
 
     return (
       <SuccessPageClient
         status="confirmed"
         tracking={tracking}
         sessionId={sessionId}
-        deliveryIssue={session.metadata?.cjDeliveryIssue || undefined}
+        deliveryIssue={order.delivery_issue || undefined}
       />
     );
   } catch (error: unknown) {
