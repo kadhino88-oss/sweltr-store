@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "sweltr-order-worker": {
+      "schedule": "*/10 * * * *",
+      "function": "api/scheduled-order-worker",
+      "timezone": "Etc/UTC"
+    }
+  },
+  "functions": {
+    "api/scheduled-order-worker.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  }
+}

@@ -22,3 +22,17 @@ test("Postgres runtime stays disconnected without validated pipeline and URL", (
   assert.equal(getOrderStore({ ORDER_PIPELINE_VALIDATED: "true", DATABASE_URL: "https://example.invalid" }), null);
   assert.equal(pools, 0);
 });
+
+test("QA database can only be selected by a non-production preview runtime", () => {
+  const { getOrderStore } = moduleObject.exports;
+  assert.equal(getOrderStore({
+    ORDER_PIPELINE_VALIDATED: "true", VERCEL_ENV: "production",
+    SWELTR_QA_DATABASE_URL: "postgresql://qa.invalid/db",
+  }), null);
+  const qaStore = getOrderStore({
+    ORDER_PIPELINE_VALIDATED: "true", VERCEL_ENV: "preview", NODE_ENV: "production",
+    SWELTR_QA_DATABASE_URL: "postgresql://qa.invalid/db",
+  });
+  assert.ok(qaStore);
+  assert.equal(pools, 1);
+});
