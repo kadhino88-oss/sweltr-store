@@ -9,7 +9,7 @@ test("customer checkout is not offered unless CJ balance payment is enabled and 
   const checkout = read("app/api/checkout/route.ts");
   const gate = read("lib/fulfillment-readiness.ts");
   assert.match(checkout, /isStoreFulfillmentReady\(\)/);
-  assert.match(gate, /CJ_AUTO_PAY === "true"/);
+  assert.match(gate, /CJ_API_WALLET_PAYMENT_ENABLED === "true"/);
   assert.match(gate, /CJ_PAYMENT_FLOW_VALIDATED === "true"/);
   assert.match(read("lib/shipping-quote.ts"), /getCjBalance/);
 });

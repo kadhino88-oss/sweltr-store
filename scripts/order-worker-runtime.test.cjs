@@ -19,6 +19,7 @@ function load(env = {}) {
     process: { env },
     Buffer,
     require: (id) => id.endsWith("/cj") ? cj
+      : id.endsWith("/fulfillment-readiness") ? { isCjApiStoreConfigured: (value) => Boolean(value.CJ_API_STORE_NAME?.trim()) }
       : id.endsWith("stripe-capture-deadline") ? { getCaptureBeforeMs: () => null }
         : { verifyFinancialProof: () => ({}) },
   });
@@ -42,9 +43,10 @@ test("sandbox writes require a test Stripe key and every worker/payment gate", (
     ORDER_WORKER_EXTERNAL_WRITES_ENABLED: "true",
     ORDER_PIPELINE_VALIDATED: "true",
     CJ_PAYMENT_FLOW_VALIDATED: "true",
-    CJ_AUTO_PAY: "true",
+    CJ_API_WALLET_PAYMENT_ENABLED: "true",
+    CJ_API_STORE_NAME: "SWELTR",
   };
   assert.equal(load(env).makeOrderWorkerProviders({}, {}).allowExternalWrites, true);
   assert.equal(load({ ...env, STRIPE_SECRET_KEY: "sk_live_must_not_be_used" }).makeOrderWorkerProviders({}, {}).allowExternalWrites, false);
-  assert.equal(load({ ...env, CJ_AUTO_PAY: "false" }).makeOrderWorkerProviders({}, {}).allowExternalWrites, false);
+  assert.equal(load({ ...env, CJ_API_WALLET_PAYMENT_ENABLED: "false" }).makeOrderWorkerProviders({}, {}).allowExternalWrites, false);
 });
