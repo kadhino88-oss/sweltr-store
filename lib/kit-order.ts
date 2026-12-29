@@ -17,13 +17,13 @@ const KIT_ITEMS: Record<string, CjOrderLine[]> = {
   trio: [
     { vid: "1715565863660687360", quantity: 1 },
     { vid: "2410090540221610300", quantity: 1 },
-    { vid: "1573872746495488003", quantity: 1 },
+    { vid: "2412030748231606000", quantity: 1 },
   ],
 };
 
 const STANDALONE_ITEMS: Record<string, CjOrderLine[]> = {
   "echarpe-chauffante": [{ vid: "2410090540221610300", quantity: 1 }],
-  "chaussettes-thermiques": [{ vid: "1573872746495488003", quantity: 1 }],
+  "chaussettes-thermiques": [{ vid: "2412030748231606000", quantity: 1 }],
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {

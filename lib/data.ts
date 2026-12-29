@@ -18,7 +18,7 @@ export type Tier = {
 export const PRODUCT_IMAGES = {
   winterGloves: "/images/catalog/winter-gloves-colors.webp",
   heatedScarf: "/images/catalog/product-8a5d97402aa6.jpg",
-  thermalSocks: "/images/catalog/product-01829a433b99.jpg",
+  thermalSocks: "/images/catalog/thermal-socks-black.jpg",
 };
 
 // Galerie des gants thermiques d’hiver.
@@ -40,11 +40,8 @@ export const HEATED_SCARF_GALLERY = [
 
 // Galerie des chaussettes thermiques.
 export const THERMAL_SOCKS_GALLERY = [
-  "/images/catalog/product-b939c723d765.jpg",
-  "/images/catalog/product-6658f6545325.jpg",
-  "/images/catalog/product-990070a85694.jpg",
-  "/images/catalog/product-0819606a11a9.jpg",
-  "/images/catalog/product-01829a433b99.jpg",
+  "/images/catalog/thermal-socks-black.jpg",
+  "/images/catalog/thermal-socks-white.jpg",
 ];
 
 export const TIERS: Tier[] = [

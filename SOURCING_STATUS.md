@@ -1,5 +1,12 @@
 # SWELTR — état du sourcing fournisseur
-Mise à jour : 13 décembre 2026
+Mise à jour : 29 décembre 2026
+
+## Mise à jour ciblée du 29 décembre 2026
+- Chaussettes de remplacement vérifiées en lecture seule dans le compte CJ : PID `2412030748231604400`, produit « Winter Floor Socks Velvet Thicken Warm Coral Velvet Cute Socks Japanese-style Home Footwear Non-slip Socks ». Les deux variantes conservées sont noir (VID `2412030748231606000`, SKU `CJWZ223144309IR`) et blanc (VID `2412030748231606900`, SKU `CJWZ223144315OL`), taille unique indiquée par CJ, polyester, une paire. Prix fournisseur de ces variantes : 1,32 USD chacune.
+- Stock CJ physique au dépôt Chine lors du contrôle : 9 noires et 11 blanches. Le reste affiché par CJ est du stock usine, exclu de la validation d’achat SWELTR. Ces quantités sont variables et seront relues au devis.
+- Devis pour les codes postaux testés, pour une paire : CH 1201 — CJPacket Sensitive, 5–10 jours, 6,95 USD de transport ; US 10001 — CJPacket Ordinary, 4–9 jours, 6,69 USD ; CA M5V 2T6 — CJPacket Ordinary, 4–7 jours, 5,18 USD ; GB SW1A 1AA — CJPacket Ordinary, 4–9 jours, 4,35 USD. Ces prix et délais sont des estimations par code postal et ne garantissent pas le même résultat pour une autre adresse.
+- La fiche SWELTR des chaussettes a été reliée à ces variantes et à des images locales correspondantes. Prix public conservé à 10,00 CHF. Le Kit Grand Froid utilise désormais la variante noire de cette référence. Cela ne rend pas le kit commandable à lui seul : l’écharpe chauffante actuellement reliée au kit n’a pas de stock physique suffisant.
+- Le portefeuille CJ affichait 0,00 USD au même contrôle. La boutique de production conserve ses gardes de vente fermées.
 
 ## Inventaire CJ authentifié du 13 décembre 2026
 - Les 21 variantes reliées aux huit produits individuels et aux trois kits ont toutes un stock total positif : couverture 11 365 ; pyjama-plaid 10 486 ; chaussons (cinq pointures) 10 869 à 13 034 ; gants (cinq coloris) 10 049 à 14 554 ; écharpe 12 271 ; chaussettes 11 618 ; chauffe-mains brun 13 412 et blanc 11 023 ; ensemble thermique (cinq tailles) 10 444 à 14 950.

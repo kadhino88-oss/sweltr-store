@@ -100,8 +100,24 @@ test("newly verified product variants are allowlisted for live stock and freight
     "1694170606926831616",
     "1694170606989746176",
     "1694170607052660736",
+    "2412030748231606000",
+    "2412030748231606900",
   ]) {
     assert.ok(products.includes(variantId), `catalog should map verified CJ variant ${variantId}`);
     assert.ok(cj.includes(`"${variantId}"`), `checkout should validate CJ variant ${variantId}`);
   }
+});
+
+test("thermal socks use the freshly verified CJ variants and accurate local product images", () => {
+  const products = read("lib/winter-products.ts");
+  const kits = read("lib/data.ts");
+  const order = read("lib/kit-order.ts");
+  const socks = products.slice(products.indexOf('slug: "chaussettes-thermiques"'), products.indexOf('slug: "chauffe-mains"'));
+  assert.match(socks, /retailPrice: 10\.00/);
+  assert.match(socks, /2412030748231606000/);
+  assert.match(socks, /2412030748231606900/);
+  assert.match(socks, /thermal-socks-black\.jpg/);
+  assert.match(socks, /thermal-socks-white\.jpg/);
+  assert.match(kits, /thermal-socks-black\.jpg/);
+  assert.match(order, /trio:[\s\S]*?2412030748231606000/);
 });
